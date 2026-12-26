@@ -1,0 +1,695 @@
+.today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 26%, 455px);
+  height: calc(100dvh - var(--bar) - var(--bottom));
+  min-height: 420px;
+}
+.canvas {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: size;
+  background: radial-gradient(
+    ellipse at 15% 7%,
+    #e9edf0 0%,
+    #e2e6e9 28%,
+    #d7dadf 52%,
+    #c6cace 78%,
+    #bec2c6 100%
+  );
+}
+.composition {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 126.4cqh);
+  height: min(100cqh, 79.1cqw);
+  animation: reveal calc(0.28s * var(--motion)) ease-out;
+}
+.flat-piece {
+  position: absolute;
+  display: block;
+  transition: filter calc(0.24s * var(--motion));
+  isolation: isolate;
+  outline-offset: 0;
+  filter: drop-shadow(5px 6px 3px #141c2428) drop-shadow(15px 18px 8px #00040e40);
+  border-radius: 3px;
+}
+.flat-piece:hover {
+  filter: drop-shadow(5px 7px 4px #141c2433) drop-shadow(18px 20px 10px #00040e54);
+}
+.flat-piece.cat-外套 {
+  width: 37%;
+  height: 41.8%;
+  left: 12.5%;
+  top: 5.15%;
+}
+.flat-piece.cat-上装 {
+  width: 39%;
+  height: 50%;
+  left: 50%;
+  top: 9%;
+}
+.flat-piece.cat-下装 {
+  width: 36%;
+  height: 45%;
+  left: 13.7%;
+  top: 49%;
+}
+.flat-piece.cat-鞋履 {
+  width: 26%;
+  height: 29%;
+  left: 57.2%;
+  top: 62.5%;
+}
+.flat-piece.cat-连体装 {
+  width: 42%;
+  height: 51%;
+  left: 49%;
+  top: 8%;
+}
+.light .flat-piece.cat-上装,
+.light .flat-piece.cat-连体装 {
+  width: 44%;
+  height: 54%;
+  left: 7%;
+  top: 12%;
+}
+.light .flat-piece.cat-下装 {
+  width: 39%;
+  height: 52%;
+  left: 52%;
+  top: 17%;
+}
+.light .flat-piece.cat-鞋履 {
+  left: 26%;
+  top: 65%;
+  width: 28%;
+}
+.light.dress .flat-piece.cat-鞋履 {
+  left: 58%;
+  top: 42%;
+  width: 30%;
+}
+.layered.dress .flat-piece.cat-鞋履 {
+  left: 29%;
+  top: 58%;
+  width: 31%;
+}
+.composition.count-1 .flat-piece {
+  width: 45%;
+  height: 55%;
+  left: 27.5%;
+  top: 20%;
+}
+.sprite,
+.garment-photo,
+.fabric {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sprite {
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.part-0 {
+  background-position: left top;
+}
+.part-1 {
+  background-position: right top;
+}
+.part-2 {
+  background-position: left bottom;
+}
+.part-3 {
+  background-position: right bottom;
+}
+.art-1 {
+  background-size: 200% 194%;
+  clip-path: inset(0 0 0 1%);
+}
+.art-3 {
+  clip-path: inset(9% 0 0 0);
+}
+.garment-photo {
+  object-fit: contain;
+  border-radius: 3px;
+  mix-blend-mode: multiply;
+}
+.fabric {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+.fabric > .silhouette {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.fabric > .lucide {
+  position: absolute;
+  right: 6%;
+  top: 8%;
+  color: var(--muted);
+  background: #fff;
+  padding: 3px;
+  border-radius: 3px;
+}
+.fabric > span {
+  display: none;
+}
+.flat-piece .fabric > span {
+  display: block;
+  max-width: 95%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #111214;
+  background: #ffffffea;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-radius: 3px;
+  flex: none;
+}
+.flat-piece:has(.fabric) {
+  filter: none;
+}
+.flat-piece .silhouette {
+  filter: drop-shadow(5px 8px 6px #10192238);
+}
+.lock-mark {
+  position: absolute;
+  top: 7%;
+  left: 0;
+  display: grid;
+  place-items: center;
+  background: white;
+  color: var(--blue);
+  border: 1px solid currentColor;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  filter: none;
+}
+.lock-mark svg.lucide {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+}
+.scene-box,
+.view-toggle,
+.pending-mobile {
+  position: absolute;
+  left: 24px;
+  z-index: 2;
+}
+.scene-box {
+  top: 24px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.scene-box .segment {
+  padding: 4px;
+}
+.scene-box .segment button {
+  position: relative;
+}
+.scene-box .segment button::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
+}
+.view-toggle {
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-width: 117px;
+  height: 66px;
+  background: white;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid #e6e8ec;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 500;
+}
+.view-toggle:hover {
+  border-color: #8b9096;
+}
+.view-toggle small {
+  display: block;
+  letter-spacing: 0.02em;
+  margin-top: 4px;
+  font:
+    12px / 1.2 ui-monospace,
+    Consolas,
+    "PingFang SC",
+    "Noto Sans SC",
+    monospace;
+  color: #606369;
+}
+.view-thumb {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 56px;
+  background: #dee1e4;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.view-thumb .model-photo,
+.view-thumb .sketch {
+  height: 56px;
+  width: 22px;
+}
+.model-photo {
+  display: block;
+  height: 100%;
+  aspect-ratio: 1 / 3;
+  background-image: url("/looks/lookbook.webp");
+  background-repeat: no-repeat;
+  background-size: 300% 100%;
+}
+.model-view {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: reveal calc(0.28s * var(--motion)) ease-out;
+  background: radial-gradient(ellipse at top left, #ebebeb, #c3c1c1 60%, #b7b5b5);
+}
+.model-view > .model-photo,
+.model-view > img,
+.model-view > .sketch {
+  height: 100cqh;
+  max-width: 100%;
+  object-fit: contain;
+}
+.model-view > .model-photo {
+  mask-image:
+    linear-gradient(to right, transparent, #000 12%, #000 89%, transparent),
+    linear-gradient(to bottom, transparent, #000 6%, #000 96%, transparent);
+  mask-composite: intersect;
+}
+.model-view > .sketch {
+  height: 82cqh;
+}
+.model-info {
+  position: absolute;
+  z-index: 1;
+  bottom: 24px;
+  right: 24px;
+  max-width: min(280px, 45%);
+  background: #fffffff0;
+  color: #50545a;
+  border-radius: 4px;
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 34%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.model-info .row {
+  gap: 14px;
+  margin-top: 3px;
+  color: var(--ink);
+  justify-content: flex-end;
+}
+.model-info button {
+  min-height: 27px;
+}
+.model-info button:hover {
+  text-decoration: underline;
+}
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 32px;
+  gap: 16px;
+  background: white;
+  border-left: 1px solid var(--line);
+  min-height: 0;
+  overflow-y: auto;
+}
+.summary h2 {
+  letter-spacing: 0.01em;
+}
+.summary-meta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--muted);
+  font:
+    12px / 1.4 ui-monospace,
+    Consolas,
+    "PingFang SC",
+    "Noto Sans SC",
+    monospace;
+  margin-top: 0;
+}
+.summary-meta button {
+  font-family: inherit;
+  font-size: 12px;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.summary-meta button::before {
+  content: "";
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.summary-meta button:hover {
+  color: var(--blue);
+}
+.piece-list {
+  display: grid;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+}
+.piece-list button {
+  height: 53px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.piece-list button:hover {
+  color: var(--blue);
+}
+.piece-list button span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.piece-list i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  background: var(--blue);
+  border-radius: 100%;
+}
+.today-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+}
+.swap {
+  flex-grow: 1;
+  min-height: 40px;
+}
+.pending-mobile {
+  display: none;
+}
+.mini {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--fog);
+  padding: 6px;
+  border-radius: 3px;
+}
+.item-line {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+button.item-line:hover strong {
+  color: var(--blue);
+}
+.line-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.line-body strong,
+.line-body small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .summary {
+    padding: 24px;
+  }
+  .today {
+    grid-template-columns: minmax(0, 1fr) 267px;
+  }
+  .composition {
+    width: min(99cqw, 106cqh);
+    height: min(83cqh, 105cqw);
+  }
+  .model-info {
+    right: 12px;
+    bottom: 10px;
+  }
+  .view-toggle {
+    bottom: 14px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1050px) and (orientation: portrait) {
+  .composition {
+    width: 121cqw;
+    height: 127cqw;
+    inset: 0 -10.5cqw;
+  }
+}
+@media (max-width: 760px) {
+  .today {
+    grid-template-columns: 1fr;
+    min-height: 410px;
+  }
+  .summary {
+    display: none;
+  }
+  .scene-box {
+    left: 16px;
+    top: 16px;
+  }
+  .view-toggle {
+    left: 16px;
+    bottom: 16px;
+    height: 50px;
+    min-width: 100px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .view-toggle small {
+    font-size: 10px;
+  }
+  .view-thumb {
+    width: 32px;
+    height: 40px;
+  }
+  .view-thumb .model-photo,
+  .view-thumb .sketch {
+    height: 40px;
+    width: 15px;
+  }
+  .canvas > .mobile-only {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+  }
+  .today-actions {
+    gap: 8px;
+  }
+  .today .swap {
+    min-height: 40px;
+    font-size: 13px;
+    padding: 9px 15px;
+    min-width: 72px;
+  }
+  .today-actions .btn {
+    border-color: var(--line);
+  }
+  .pending-mobile {
+    display: block;
+    left: auto;
+    right: 16px;
+    top: 16px;
+    color: #444a52;
+    font-size: 12px;
+    min-height: 34px;
+  }
+  .composition {
+    width: min(100cqw, 98cqh);
+    height: min(100cqh, 202cqw);
+  }
+  .model-view {
+    padding-bottom: 60px;
+  }
+  .model-view > .model-photo,
+  .model-view > img,
+  .model-view > .sketch {
+    height: calc(100cqh - 128px);
+    max-width: 100%;
+  }
+  .model-info {
+    bottom: 78px;
+    left: 16px;
+    right: 16px;
+    max-width: none;
+    font-size: 11px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 12px;
+    padding: 4px 9px;
+  }
+  .model-info .row {
+    margin: 0;
+  }
+}
+@media (max-width: 760px) and (max-aspect-ratio: 4 / 5) {
+  .composition {
+    width: min(100cqw, 68cqh);
+    height: min(100cqh, 212cqw);
+  }
+  .flat-piece.cat-外套 {
+    left: -19%;
+    width: 70%;
+    height: 44%;
+    top: 8.2%;
+  }
+  .flat-piece.cat-上装 {
+    left: 54%;
+    width: 67%;
+    height: 40.5%;
+    top: 12.4%;
+  }
+  .flat-piece.cat-下装 {
+    left: -16%;
+    width: 70%;
+    height: 35.8%;
+    top: 54.5%;
+  }
+  .flat-piece.cat-鞋履 {
+    left: 60%;
+    width: 66%;
+    height: 27%;
+    top: 59%;
+    transform: rotate(90deg);
+  }
+  .flat-piece.cat-鞋履 .lock-mark {
+    transform: rotate(-90deg);
+    left: 12%;
+    top: auto;
+    bottom: 10%;
+  }
+  .flat-piece.cat-外套 .lock-mark,
+  .flat-piece.cat-下装 .lock-mark {
+    left: 34%;
+  }
+  .flat-piece.cat-连体装 {
+    width: 58%;
+    height: 44%;
+    left: 53%;
+    top: 13%;
+  }
+  .flat-piece:has(.fabric),
+  .flat-piece:has(.garment-photo) {
+    transform: none;
+    width: 45%;
+    height: 34%;
+  }
+  .flat-piece.cat-外套:has(.fabric),
+  .flat-piece.cat-外套:has(.garment-photo) {
+    left: 3%;
+    top: 14%;
+  }
+  .flat-piece.cat-下装:has(.fabric),
+  .flat-piece.cat-下装:has(.garment-photo) {
+    left: 3%;
+  }
+  .flat-piece.cat-鞋履:has(.fabric),
+  .flat-piece.cat-鞋履:has(.garment-photo) {
+    left: 53%;
+    top: 55%;
+  }
+  .flat-piece.cat-鞋履:has(.fabric) .lock-mark,
+  .flat-piece.cat-鞋履:has(.garment-photo) .lock-mark {
+    left: 2%;
+    top: 10%;
+    transform: none;
+  }
+  .light .flat-piece.cat-上装,
+  .light .flat-piece.cat-连体装 {
+    width: 72%;
+    height: 42%;
+    left: -3%;
+    top: 10%;
+  }
+  .light .flat-piece.cat-下装 {
+    width: 58%;
+    height: 36%;
+    left: 47%;
+    top: 51%;
+  }
+  .light .flat-piece.cat-鞋履,
+  .layered.dress .flat-piece.cat-鞋履 {
+    left: -3%;
+    width: 48%;
+    height: 24%;
+    top: 57%;
+    transform: none;
+  }
+  .light.dress .flat-piece.cat-鞋履 {
+    left: 35%;
+    top: 54%;
+    width: 55%;
+  }
+  .composition.count-1 .flat-piece {
+    width: 78%;
+    height: 46%;
+    left: 11%;
+    top: 26%;
+    transform: none;
+  }
+}
+@media (max-width: 760px) and (max-height: 740px) and (orientation: portrait) {
+  .composition {
+    height: min(calc(100cqh - 46px), 202cqw);
+    top: -14px;
+  }
+  .flat-piece.cat-鞋履:has(.sprite) {
+    width: min(66%, 37cqh);
+    left: 66%;
+    top: 60%;
+  }
+  .model-view {
+    padding-bottom: 90px;
+  }
+  .model-view > .model-photo,
+  .model-view > img,
+  .model-view > .sketch {
+    height: calc(100cqh - 158px);
+  }
+}

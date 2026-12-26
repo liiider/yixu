@@ -1,0 +1,686 @@
+.page {
+  max-width: 1392px;
+  margin: 0 auto;
+  padding: clamp(28px, 4.6vw, 68px) var(--margin) calc(var(--bottom) + 56px);
+  animation: reveal calc(0.22s * var(--motion)) ease-out;
+}
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 26px;
+  margin-bottom: 28px;
+}
+.page-head h2 {
+  margin-top: 6px;
+  font-size: clamp(26px, 2.45vw, 36px);
+  letter-spacing: -0.04em;
+}
+.page-head .row {
+  flex-wrap: nowrap;
+}
+.page-head .ask {
+  width: 40px;
+  min-height: 40px;
+}
+.page-head .ask svg {
+  width: 18px;
+}
+.wardrobe-tools,
+.filter-bar,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.wardrobe-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tabs {
+  gap: 28px;
+}
+.tabs button {
+  position: relative;
+  height: 42px;
+  white-space: nowrap;
+  min-width: 28px;
+  color: var(--muted);
+}
+.tabs button[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom: 2px solid var(--ink);
+}
+.tabs button:hover {
+  color: var(--ink);
+}
+.filter-bar {
+  gap: 10px;
+}
+.filter-bar label {
+  position: relative;
+}
+.filter-bar svg {
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  color: var(--muted);
+}
+.filter-bar select {
+  border: 1px solid var(--line);
+  font-size: 13px;
+  height: 42px;
+  padding-inline: 10px;
+  border-radius: 4px;
+  background: white;
+}
+.filter-bar .search {
+  padding-left: 36px;
+  font-size: 13px;
+  min-height: 42px;
+  width: 230px;
+}
+.section-top {
+  margin-block: 24px 16px;
+}
+.garment-grid,
+.basic-grid,
+.day-look {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 36px 18px;
+}
+.garment-grid button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.garment-grid button:hover,
+.basic-grid button:hover,
+.day-look button:hover {
+  color: var(--blue);
+}
+.product-image,
+.basic-grid button > span,
+.day-look button > div,
+.detail-photo,
+.decision-product > div:first-child,
+.decision-empty {
+  background: var(--fog);
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  padding: 12%;
+  width: 100%;
+  aspect-ratio: 1;
+  position: relative;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.product-image {
+  margin-bottom: 8px;
+}
+.product-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.product-image > small {
+  background: #fff;
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  padding: 2px 8px;
+  border-radius: 3px;
+}
+.product-image .sprite,
+.basic-grid .sprite,
+.detail-photo .sprite,
+.day-look .sprite,
+.empty-look .sprite,
+.decision-empty .sprite {
+  filter: drop-shadow(3px 6px 3px #1a202733);
+}
+.garment-grid strong {
+  font-size: 15px;
+}
+.wardrobe-empty {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  background: #f1f3f5;
+  align-items: center;
+  gap: 7%;
+  padding: 46px 8%;
+  min-height: 400px;
+}
+.empty-look {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 440px;
+  margin: auto;
+  width: 100%;
+  gap: 10px 18px;
+}
+.empty-look > div {
+  aspect-ratio: 1;
+  min-width: 0;
+}
+.wardrobe-empty p {
+  color: #50555e;
+  max-width: 330px;
+}
+.basic-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 12px;
+  padding-top: 20px;
+}
+.basic-grid button,
+.day-look button {
+  font-size: 13px;
+  min-width: 0;
+}
+.basic-grid button > span,
+.day-look button > div {
+  margin-bottom: 6px;
+  border: 1px solid transparent;
+}
+.basic-grid button[aria-pressed="true"] > span {
+  border-color: var(--blue);
+}
+.basic-grid button svg {
+  background: var(--blue);
+  color: white;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 19px;
+  height: 19px;
+  padding: 3px;
+  border-radius: 50%;
+}
+.detail-photo {
+  aspect-ratio: auto;
+  height: 274px;
+  padding: 18px;
+}
+.detail-photo .sprite {
+  height: 230px;
+  width: 230px;
+  max-width: 100%;
+}
+.detail-photo.small-photo {
+  height: 165px;
+}
+.detail-photo.small-photo .sprite {
+  height: 130px;
+  width: 130px;
+}
+.source-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 12px;
+  gap: 3px;
+}
+.inset {
+  padding: 16px;
+  background: var(--fog);
+  border-radius: 4px;
+}
+.thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.thumbs button {
+  flex-shrink: 0;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  overflow: hidden;
+}
+.thumbs img {
+  width: 55px;
+  height: 68px;
+  object-fit: cover;
+  background: #fff;
+}
+.thumbs [aria-pressed="true"] {
+  border-color: var(--blue);
+}
+.evidence-preview img {
+  height: 200px;
+  object-fit: contain;
+  margin: auto;
+}
+.spec div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.spec dt {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.spec dd {
+  text-align: end;
+}
+.columns,
+.journey {
+  display: grid;
+  grid-template-columns: 1fr 0.95fr;
+  gap: clamp(36px, 7.5vw, 128px);
+  align-items: start;
+}
+.journey {
+  grid-template-columns: 1.25fr 0.85fr;
+}
+.columns > *,
+.journey > * {
+  min-width: 0;
+}
+.decision,
+.packing {
+  padding: clamp(22px, 2.8vw, 38px);
+  background: #f5f6f7;
+  scroll-margin-top: calc(var(--bar) + 16px);
+}
+.decision h2 {
+  margin-top: 4px;
+}
+.decision h3,
+.packing h3 {
+  font-size: 16px;
+}
+.decision-empty {
+  aspect-ratio: auto;
+  padding: 0;
+  height: 230px;
+  margin-bottom: 26px;
+  background: linear-gradient(135deg, #edf0f3, #d9dce0);
+}
+.decision-empty > div {
+  height: 184px;
+  width: 173px;
+}
+.decision-product {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding-bottom: 22px;
+  margin-bottom: 26px;
+  border-bottom: 1px solid #d4d7da;
+}
+.decision-product > div:first-child {
+  width: 100px;
+  height: 100px;
+  padding: 10px;
+  flex-shrink: 0;
+  background: #fff;
+}
+.decision p {
+  font-size: 14px;
+}
+.decision .note {
+  background: white;
+}
+.block {
+  margin-top: 44px;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+.trip-day {
+  padding-block: 24px;
+  border-top: 1px solid var(--line);
+}
+.trip-fields {
+  gap: 14px;
+  align-items: flex-end;
+}
+.trip-fields .field {
+  width: 114px;
+}
+.trip-fields .check {
+  min-height: 43px;
+}
+.day-look {
+  gap: 10px;
+}
+.day-look button > div {
+  padding: 8%;
+}
+.day-look span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-look .fabric > span {
+  display: none;
+}
+.pack-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid #dfe2e4;
+}
+.pack-row .check {
+  flex: 1;
+  min-width: 0;
+}
+.pack-row .mini {
+  background: #fff;
+  width: 44px;
+  height: 44px;
+}
+.packing .pair {
+  align-items: flex-end;
+}
+.packing .pair .check {
+  min-height: 43px;
+}
+.packing .icon {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+}
+.packing .icon svg {
+  width: 15px;
+}
+.style-banner {
+  position: relative;
+  background: #d1cecb;
+}
+.lookbook-piece {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.lookbook-piece .item-line {
+  min-width: 0;
+}
+.style-banner > span,
+.style-pair button > span {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  overflow: hidden;
+  align-items: stretch;
+  background: #c6c2bf;
+}
+.style-banner > span {
+  aspect-ratio: 1.38;
+}
+.style-banner .model-photo {
+  height: auto;
+  flex: 1;
+  aspect-ratio: unset;
+  background-size: 300% auto;
+  background-position-y: 11%;
+}
+.style-banner > strong {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background: white;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 3px;
+}
+.style-banner:hover > strong {
+  color: var(--blue);
+}
+.style-pair button > span {
+  height: min(42dvh, 365px);
+  margin-bottom: 10px;
+}
+.style-pair .model-photo {
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent, #000 13%, #000 91%, transparent);
+}
+.style-pair button {
+  text-align: center;
+}
+.style-pair button:hover > span {
+  outline: 1px solid var(--ink);
+}
+.street-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.street-grid img,
+.unavailable {
+  background: var(--fog);
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  margin-bottom: 10px;
+  display: grid;
+  place-items: center;
+}
+.street-grid a {
+  font-size: 12px;
+}
+.street-grid small {
+  display: block;
+  margin-top: 6px;
+}
+.feed-row {
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  align-items: center;
+  line-height: 1.6;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 15px;
+  text-decoration: none;
+}
+.feed-row:hover {
+  color: var(--blue);
+}
+.feed-row small {
+  white-space: nowrap;
+}
+.feed-row span {
+  flex: 1;
+}
+.chat-compose {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  align-items: center;
+}
+.chat-compose input {
+  padding: 10px 12px;
+  border: 1px solid #d2d6dc;
+  min-height: 44px;
+  border-radius: 4px;
+  flex: 1;
+}
+.chat-compose .btn {
+  padding: 0;
+  width: 44px;
+  min-height: 44px;
+}
+.chat-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+.chat-pair p:first-child {
+  align-self: flex-end;
+  background: var(--ink);
+  color: white;
+  border-radius: 6px;
+  padding: 8px 14px;
+  max-width: 90%;
+}
+.chat-pieces {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-start;
+}
+.chat-pieces > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.chat-pieces .mini {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.chat-pieces small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1020px) {
+  .columns,
+  .journey {
+    gap: 32px;
+  }
+  .trip-fields .field {
+    flex: 1;
+    min-width: 40%;
+  }
+  .garment-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .journey {
+    grid-template-columns: 1fr 0.93fr;
+  }
+  .packing,
+  .decision {
+    padding: 20px;
+  }
+}
+@media (max-width: 760px) {
+  .page-head {
+    padding-bottom: 20px;
+    gap: 6px;
+    margin-bottom: 24px;
+  }
+  .page-head .row {
+    gap: 8px;
+  }
+  .page-head .btn:not(.ask) {
+    padding-inline: 12px;
+    min-height: 40px;
+  }
+  .columns,
+  .journey {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  .wardrobe-tools {
+    gap: 14px;
+  }
+  .tabs {
+    width: 100%;
+    gap: clamp(10px, 4vw, 28px);
+    overflow-x: auto;
+  }
+  .tabs button {
+    font-size: 13px;
+  }
+  .filter-bar,
+  .filter-bar .search {
+    width: 100%;
+  }
+  .filter-bar label {
+    flex: 1;
+    min-width: 0;
+  }
+  .filter-bar select {
+    max-width: 110px;
+  }
+  .garment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 12px;
+  }
+  .wardrobe-empty {
+    grid-template-columns: 1fr;
+    padding: 24px;
+    gap: 26px;
+  }
+  .empty-look {
+    max-width: 245px;
+  }
+  .wardrobe-empty .row {
+    gap: 8px;
+  }
+  .wardrobe-empty .btn {
+    padding-inline: 10px;
+  }
+  .basic-grid {
+    gap: 16px 10px;
+  }
+  .detail-photo {
+    height: 206px;
+  }
+  .detail-photo .sprite {
+    width: 170px;
+    height: 170px;
+  }
+  .packing,
+  .decision {
+    padding: 20px 16px;
+  }
+  .trip-day {
+    gap: 16px;
+  }
+  .trip-fields {
+    gap: 10px;
+  }
+  .street-grid {
+    gap: 18px 12px;
+  }
+  .chat-compose input {
+    font-size: 16px;
+  }
+  .style-banner > strong {
+    bottom: 12px;
+    left: 12px;
+    padding: 10px 12px;
+  }
+  .decision-empty {
+    height: 185px;
+  }
+  .decision-empty > div {
+    width: 132px;
+    height: 144px;
+  }
+}
+@media (max-width: 375px) {
+  .page-head .overline {
+    font-size: 10px;
+  }
+  .page-head {
+    flex-wrap: wrap;
+  }
+  .page-head .btn {
+    padding-inline: 8px;
+  }
+  .btn {
+    padding-inline: 10px;
+  }
+  .basic-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

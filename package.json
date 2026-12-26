@@ -1,0 +1,54 @@
+{
+  "name": "yixu",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "15.0.15"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node --env-file-if-exists=.env server/start.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint src server tests vite.config.ts vitest.config.ts package.json tsconfig.json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:pwa": "node tests/pwa-smoke.mjs",
+    "test:e2e": "node tests/flows.mjs",
+    "test:visual": "node tests/visual.mjs",
+    "test:network": "node tests/network.mjs",
+    "check": "npm run build && npm run typecheck && npm run lint && npm run test:coverage"
+  },
+  "dependencies": {
+    "htmlparser2": "^12.0.0",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "@vitest/coverage-v8": "^4.1.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^29.1.1",
+    "playwright-core": "^1.59.0",
+    "typescript": "^6.0.0",
+    "vite": "^8.0.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^4.1.0"
+  }
+}

@@ -1,0 +1,14 @@
+# Local tools and generated files
+/.codex/
+/.npm-cache/
+/.local/
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local configuration
+.env
+.env.*
+!.env.example
