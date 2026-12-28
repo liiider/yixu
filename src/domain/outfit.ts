@@ -1,5 +1,15 @@
 import { catalog, isSample, preferences } from './defaults'
 import { type Category, type Context, type Data, type Item, type Look, styles } from './schema'
+import {
+  assemble,
+  colorMatch,
+  option,
+  shortlist,
+  stylingScore,
+  tooHeavy,
+  visualKey,
+  type Option,
+} from './styling'
 
 export function available(data: Data, ctx: Context) {
   return data.items.filter(
@@ -24,7 +34,7 @@ function slots(data: Data, ctx: Context, keep: Item[]): Category[] {
     apparent(data, ctx) < 19 ||
     ctx.rain ||
     held('外套') ||
-    (preferences(data, ctx.scene).layering && ctx.temp < 24)
+    (preferences(data, ctx.travel ? '旅行' : ctx.scene).layering && ctx.temp < 24)
   )
     result.unshift('外套')
   return result.filter((kind) => !data.profile.excluded.includes(kind))
@@ -39,7 +49,7 @@ export function rank(item: Item, data: Data, ctx: Context) {
   const set = item.art === undefined ? -1 : Math.floor(item.art / 4)
   let score = item.scenes.includes(ctx.scene) ? 20 : !item.scenes.length ? 10 : 0
   if (set === sets[ctx.scene]) score += 6
-  if (item.category === '外套' || item.category === '上装') {
+  if (item.category === '外套' || item.category === '上装' || item.category === '连体装') {
     if (temp < 6) score += item.warmth === '很厚' ? 40 : item.warmth === '保暖' ? 16 : 0
     if (temp >= 6 && temp < 16 && item.warmth === '保暖') score += 4
     if (temp > 23) score += item.warmth === '轻薄' ? 32 : item.warmth === '适中' ? 6 : -12
@@ -48,10 +58,15 @@ export function rank(item: Item, data: Data, ctx: Context) {
   if (ctx.rain && item.category === '外套' && item.rain) score += 90
   if ((ctx.walk || ctx.scene === '步行' || pref.walk) && item.category === '鞋履' && item.walk) score += 60
   if (pref.styles.some((style) => styles.indexOf(style) === set)) score += 25
-  if (pref.colors.split(/[、,，\s]+/).some((c) => c && item.color.includes(c))) score += 14
+  if (colorMatch(item, pref.colors)) score += 14
   if (pref.cut !== '未指定' && item.cut === pref.cut) score += 10
-  if (pref.easyCare && /干洗|手洗/.test(item.care)) score -= 12
-  return score
+  if (
+    pref.easyCare &&
+    /干洗|手洗/.test(item.care.replace(/不可干洗|禁止干洗|不能干洗/g, '')) &&
+    !/可机洗/.test(item.care)
+  )
+    score -= 12
+  return score + (item.art === undefined ? stylingScore(item, ctx, pref, temp) : 0)
 }
 export function alternatives(data: Data, ctx: Context, category: Category) {
   const owned = available(data, ctx).filter((i) => i.category === category)
@@ -59,7 +74,10 @@ export function alternatives(data: Data, ctx: Context, category: Category) {
     owned.length || ctx.restricted
       ? owned
       : catalog.filter((i) => i.category === category && !data.items.some((p) => p.art === i.art))
-  return pool.sort((a, b) => rank(b, data, ctx) - rank(a, data, ctx))
+  return pool
+    .map((item) => ({ item, value: rank(item, data, ctx) }))
+    .sort((a, b) => b.value - a.value)
+    .map((entry) => entry.item)
 }
 interface Options {
   keep?: Item[]
@@ -67,6 +85,7 @@ interface Options {
   avoid?: string[]
   realOnly?: boolean
   prefer?: string[]
+  rotate?: Look
 }
 function prioritize(matches: Item[], data: Data, ctx: Context, category: Category, options: Options) {
   let usable = matches
@@ -78,24 +97,43 @@ function prioritize(matches: Item[], data: Data, ctx: Context, category: Categor
   if (category === '外套' && apparent(data, ctx) < 6)
     prefer((i) => i.warmth === '保暖' || i.warmth === '很厚')
   if (category === '鞋履' && (ctx.walk || ctx.scene === '步行')) prefer((i) => i.walk)
-  const strictScene = ctx.scene === '见客' || options.realOnly || options.avoid?.length
+  const temperature = apparent(data, ctx)
+  prefer((i) => !tooHeavy(i, temperature))
+  const strictScene = ctx.scene === '见客' || options.realOnly || options.avoid?.length || options.rotate
   if (strictScene && !matches.every(isSample)) prefer((i) => inScene(i, ctx.scene))
   return usable
 }
+function rotateCandidates(items: Item[], previous?: Item) {
+  if (!previous) return items
+  const prior = visualKey(previous)
+  const index = items.findIndex((i) => visualKey(i) === prior)
+  const ordered = [...items.slice(index + 1), ...items.slice(0, index + 1)]
+  const different = ordered.filter((i) => visualKey(i) !== prior)
+  return different.length ? different : items.filter((i) => i.id === previous.id || index < 0)
+}
 export function choose(data: Data, ctx: Context, options: Options = {}): Look {
   const pool = available(data, ctx)
-  const keep = (options.keep ?? []).filter(
-    (i) =>
-      pool.some((p) => p.id === i.id) ||
-      (isSample(i) &&
-        !ctx.restricted &&
-        !data.items.some((p) => p.category === i.category && p.status === '可穿')),
-  )
-  const pieces: Item[] = []
-  for (const category of slots(data, ctx, keep)) {
+  const keep = (options.keep ?? []).flatMap((i) => {
+    const owned = pool.find((p) => p.id === i.id)
+    if (owned) return [owned]
+    return isSample(i) &&
+      !ctx.restricted &&
+      !options.realOnly &&
+      !pool.some((p) => p.category === i.category)
+      ? [i]
+      : []
+  })
+  const layout = slots(data, ctx, keep)
+  const canSwitch =
+    layout.includes('上装') &&
+    layout.includes('下装') &&
+    pool.some((i) => i.category === '连体装') &&
+    !keep.some((i) => i.category === '上装' || i.category === '下装')
+  const groups = new Map<Category, Option[]>()
+  for (const category of canSwitch ? [...layout, '连体装' as const] : layout) {
     const fixed = keep.find((i) => i.category === category)
     if (fixed) {
-      pieces.push(fixed)
+      groups.set(category, [option(fixed, rank(fixed, data, ctx))])
       continue
     }
     const matches = prioritize(
@@ -106,10 +144,31 @@ export function choose(data: Data, ctx: Context, options: Options = {}): Look {
       options,
     )
     const fresh = matches.filter((i) => !options.avoid?.includes(i.id))
-    const candidates = fresh.length ? fresh : matches
-    const pick = candidates.find((i) => options.prefer?.includes(i.id)) ?? candidates[0]
-    if (pick) pieces.push(pick)
+    const previous = options.rotate?.pieces.find((i) => i.category === category)
+    const candidates = rotateCandidates(fresh.length ? fresh : matches, previous)
+    const preferred = candidates.filter((i) => options.prefer?.includes(i.id))
+    const ceiling = previous && candidates.length > 1 ? rank(candidates[0], data, ctx) : undefined
+    const ranked = (preferred.length ? preferred : candidates).map((item, index) => {
+      const score = rank(item, data, ctx)
+      // Cycle through viable choices without retaining a history of past outfits.
+      const value = ceiling !== undefined ? Math.min(score, ceiling) - Math.min(index, 12) * 4 : score
+      return option(item, value)
+    })
+    groups.set(category, shortlist(ranked))
   }
+  let best = assemble(layout, groups)
+  if (canSwitch) {
+    const dressLayout = layout.filter((c) => c !== '下装').map((c) => (c === '上装' ? '连体装' : c))
+    const dress = assemble(dressLayout, groups)
+    const prior = options.rotate?.pieces
+    const alreadyDress = prior?.some((i) => i.category === '连体装')
+    const same = prior && best.pieces.every((i) => prior.some((old) => old.id === i.id))
+    const dressItem = dress.pieces.find((i) => i.category === '连体装')
+    const dressFits =
+      dressItem && inScene(dressItem, ctx.scene) && !tooHeavy(dressItem, apparent(data, ctx))
+    if (!alreadyDress && dressFits && (same || dress.score > best.score)) best = dress
+  }
+  const pieces = best.pieces
   return { pieces, locks: (options.locks ?? []).filter((id) => pieces.some((i) => i.id === id)) }
 }
 export function checkLook(data: Data, ctx: Context, look: Look) {
@@ -117,6 +176,7 @@ export function checkLook(data: Data, ctx: Context, look: Look) {
   const missing = slots(data, ctx, look.pieces).filter((c) => !owned.some((i) => i.category === c))
   const issues: string[] = []
   for (const item of owned) {
+    if (tooHeavy(item, apparent(data, ctx))) issues.push(`${item.name}偏厚，出门前试试会不会闷热`)
     if (ctx.rain && item.category === '外套' && !item.rain) issues.push('外套防雨性待确认')
     if ((ctx.walk || ctx.scene === '步行') && item.category === '鞋履' && !item.walk)
       issues.push('鞋履是否适合久走待确认')
@@ -136,20 +196,19 @@ export function change(
   if (target) {
     const current = look.pieces.find((p) => p.category === target)
     if (!current || look.locks.includes(current.id)) return look
-    const pool = alternatives(data, ctx, target).filter((item) => {
+    const pool = prioritize(alternatives(data, ctx, target), data, ctx, target, {}).filter((item) => {
       if (explicitScene && !item.scenes.includes(ctx.scene)) return false
       if (target === '鞋履' && (ctx.walk || ctx.scene === '步行') && !item.walk) return false
       if (target === '外套' && ctx.rain && !item.rain) return false
       return true
     })
     if (!pool.length) return look
-    const i = pool.findIndex((p) => p.id === current.id)
-    const next = explicitScene ? pool.find((p) => p.id !== current.id) : pool[(i + 1) % pool.length]
+    const next = rotateCandidates(pool, current)[0]
     if (!next) return look
     return { ...look, pieces: look.pieces.map((p) => (p === current ? next : p)) }
   }
   const keep = look.pieces.filter((i) => look.locks.includes(i.id))
-  const result = choose(data, ctx, { keep, locks: look.locks, avoid: look.pieces.map((i) => i.id) })
+  const result = choose(data, ctx, { keep, locks: look.locks, rotate: look })
   if (result.pieces.length && result.pieces.every(isSample)) {
     const art = look.pieces.find((i) => i.category === '上装')?.art
     if (art !== undefined && art < 12 && !ctx.rain && !ctx.walk && ctx.temp >= 6 && ctx.temp < 19) {

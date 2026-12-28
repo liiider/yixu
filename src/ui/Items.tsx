@@ -44,7 +44,7 @@ export function SourceLine({ item }: { item: Item }) {
   )
 }
 export function ItemSheet({ item, detail = false }: { item: Item; detail?: boolean }) {
-  const { data, ctx, look, open, close, update, start, page } = useStore()
+  const { data, ctx, look, open, close, update, start, page, notify } = useStore()
   const [info, show] = useState(detail)
   const held = look.locks.includes(item.id)
   const sample = isSample(item)
@@ -68,6 +68,7 @@ export function ItemSheet({ item, detail = false }: { item: Item; detail?: boole
       ? { ...look, pieces: look.pieces.map((p) => (p.id === item.id ? next : p)) }
       : change(data, ctx, look, item.category)
     if (signature(result) !== signature(look)) update({ look: result }, `已更换${item.category}`, true)
+    else notify('暂时没有更合适的，先留这件。')
     close()
   }
   function erase() {

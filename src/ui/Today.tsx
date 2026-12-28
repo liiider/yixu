@@ -123,10 +123,14 @@ export function Today() {
             value={ctx.scene}
             onChange={(scene) => {
               const next = { ...ctx, scene }
-              update({
-                ctx: next,
-                look: choose(data, next, { keep: look.pieces.filter(held), locks: look.locks }),
-              })
+              update(
+                {
+                  ctx: next,
+                  look: choose(data, next, { keep: look.pieces.filter(held), locks: look.locks }),
+                },
+                '已切换场景',
+                true,
+              )
             }}
           />
           {ctx.restricted && <small>旅途中</small>}

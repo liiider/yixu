@@ -9,7 +9,7 @@ import { useStore } from '../state'
 import { Check, Choice, Field, Segment, Sheet, Text } from './controls'
 
 export function WeatherSheet() {
-  const { ctx, data, trip, update, close, go } = useStore()
+  const { ctx, data, trip, look, update, close, go } = useStore()
   const [draft, set] = useState(ctx)
   const [raw, temp] = useState(String(ctx.temp))
   const [busy, wait] = useState(false)
@@ -37,7 +37,8 @@ export function WeatherSheet() {
       wait(false)
     }
   }
-  function apply() {
+  const sameDayLocks = ctx.date === draft.date && look.locks.length > 0
+  function apply(keepLocks: boolean) {
     const weather = weatherSchema.safeParse({
       ...draft,
       temp: Number(raw),
@@ -48,6 +49,10 @@ export function WeatherSheet() {
       return
     }
     const next = { ...draft, ...weather.data }
+    const locked =
+      sameDayLocks && keepLocks
+        ? { keep: look.pieces.filter((i) => look.locks.includes(i.id)), locks: look.locks }
+        : {}
     if (onTrip(trip, next.date)) {
       const days = trip.days.map((day, i) =>
         tripContext(trip, i).date === next.date
@@ -67,10 +72,18 @@ export function WeatherSheet() {
         route,
         days.findIndex((_, i) => tripContext(route, i).date === next.date),
       )
-      update({ ctx: actual, trip: route, look: choose({ ...data, trip: route }, actual) })
+      update(
+        { ctx: actual, trip: route, look: choose({ ...data, trip: route }, actual, locked) },
+        '已更新当日搭配',
+        true,
+      )
     } else {
       const daily = { ...next, travel: false, restricted: false }
-      update({ data: { ...data, weather: weather.data }, ctx: daily, look: choose(data, daily) })
+      update(
+        { data: { ...data, weather: weather.data }, ctx: daily, look: choose(data, daily, locked) },
+        '已更新当日搭配',
+        true,
+      )
     }
     go('今日')
     close()
@@ -79,9 +92,21 @@ export function WeatherSheet() {
     <Sheet
       title="天气与场合"
       footer={
-        <button className="btn primary" type="button" disabled={busy} onClick={apply}>
-          开始新搭配
-        </button>
+        <>
+          <button
+            className={sameDayLocks ? 'btn' : 'btn primary'}
+            type="button"
+            disabled={busy}
+            onClick={() => apply(false)}
+          >
+            开始新搭配
+          </button>
+          {sameDayLocks && (
+            <button className="btn primary" type="button" disabled={busy} onClick={() => apply(true)}>
+              保留锁定并更新
+            </button>
+          )}
+        </>
       }
     >
       <div className="stack">
@@ -168,7 +193,7 @@ export function WeatherSheet() {
           <Check label="走路多" checked={draft.walk} onChange={(walk) => patch({ walk })} />
           <Check label="室内冷" checked={draft.cold} onChange={(cold) => patch({ cold })} />
         </div>
-        <small>开始新的搭配会解除本轮锁定。</small>
+        {look.locks.length > 0 && <small>开始新的搭配会解除本轮锁定。</small>}
       </div>
     </Sheet>
   )

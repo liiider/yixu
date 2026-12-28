@@ -36,6 +36,22 @@ test('无授权时不自动访问预报，示例天气明确标示', async () =>
   expect(screen.getByText('示例')).toBeTruthy()
   expect(fetch).not.toHaveBeenCalled()
 })
+test('同一天改天气可以保留锁定，切换场景可撤销，开始新搭配则解除锁定', async () => {
+  await mount(wardrobe)
+  click('牛仔裤', stage())
+  click('锁定', modal())
+  click(/天气与场合/)
+  input('天气', '有雨雪', modal())
+  click('保留锁定并更新', modal())
+  expect(stage().getByRole('button', { name: '牛仔裤，已锁定' })).toBeTruthy()
+  expect(stage().getByRole('button', { name: '防雨夹克' })).toBeTruthy()
+  click('休闲')
+  click('撤销')
+  expect(stage().getByRole('button', { name: '牛仔裤，已锁定' })).toBeTruthy()
+  click(/天气与场合/)
+  click('开始新搭配', modal())
+  expect(stage().queryByRole('button', { name: /已锁定/ })).toBeNull()
+})
 
 test('切换场景和视图、打开单品抽屉、解锁、单件替换及撤销', async () => {
   await mount(wardrobe)
