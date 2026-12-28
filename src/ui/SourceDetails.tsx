@@ -1,6 +1,6 @@
 import { localDate } from '../domain/defaults'
 import { useLibrary } from '../services/api'
-import { matchCatalogPiece } from '../services/contracts'
+import { currentCatalog, matchCatalogPiece } from '../services/contracts'
 import type { ItemProps } from './Fields'
 import { SourceLine } from './Items'
 
@@ -25,8 +25,8 @@ export function SourceDetails({
   )
   const { library } = useLibrary(checkBrand)
   const catalog =
-    checkBrand && library && !library.stale
-      ? matchCatalogPiece(library.brand, item, localDate())
+    checkBrand && library
+      ? matchCatalogPiece(currentCatalog(library, localDate()), item, localDate())
       : undefined
   return (
     <>

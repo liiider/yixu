@@ -301,6 +301,36 @@
 }
 .model-view > .sketch {
   height: 82cqh;
+  filter: drop-shadow(0 10px 9px rgb(40 43 49 / 12%));
+}
+.model-pieces {
+  position: absolute;
+  left: clamp(10px, 3cqw, 28px);
+  top: 43%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: clamp(4px, 1.1cqh, 10px);
+}
+.model-pieces button {
+  display: grid;
+  place-items: center;
+  width: clamp(42px, min(14cqw, 10cqh), 76px);
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 90%);
+  border: 1px solid transparent;
+}
+.model-pieces button:is(:hover, .focused) {
+  border-color: var(--ink);
+}
+.model-pieces .mini {
+  width: 92%;
+  height: 92%;
+  background: transparent;
+}
+.model-info button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .model-info {
   position: absolute;
@@ -543,19 +573,25 @@ button.item-line:hover strong {
     height: min(100cqh, 202cqw);
   }
   .model-view {
-    padding-bottom: 60px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 54px 16px 78px;
   }
   .model-view > .model-photo,
   .model-view > img,
   .model-view > .sketch {
-    height: calc(100cqh - 128px);
+    height: 100%;
     max-width: 100%;
   }
+  .model-view:has(.model-pieces) > :is(img, .sketch, .model-photo) {
+    max-width: calc(100% - 72px);
+    translate: 19px;
+  }
   .model-info {
-    bottom: 78px;
-    left: 16px;
-    right: 16px;
+    position: static;
+    width: 100%;
     max-width: none;
+    max-height: 23cqh;
     font-size: 11px;
     display: flex;
     flex-wrap: wrap;
@@ -566,6 +602,12 @@ button.item-line:hover strong {
   }
   .model-info .row {
     margin: 0;
+    justify-content: center;
+    gap: 0 12px;
+  }
+  .model-info button {
+    min-height: 32px;
+    min-width: 32px;
   }
 }
 @media (max-width: 760px) and (max-aspect-ratio: 4 / 5) {
@@ -684,12 +726,7 @@ button.item-line:hover strong {
     left: 66%;
     top: 60%;
   }
-  .model-view {
-    padding-bottom: 90px;
-  }
-  .model-view > .model-photo,
-  .model-view > img,
-  .model-view > .sketch {
-    height: calc(100cqh - 158px);
+  .model-pieces {
+    top: 42%;
   }
 }

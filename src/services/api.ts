@@ -71,6 +71,16 @@ export function useCapabilities() {
 
 let cached: Library | undefined
 let pending: Promise<Library> | undefined
+const updates = new Set<(value: Library | undefined) => void>()
+function publish(value: Library | undefined) {
+  cached = value
+  for (const fn of updates) fn(value)
+}
+function disconnected() {
+  const recent = recentLibrary()
+  pending = undefined
+  publish(recent ? { ...recent, stale: true, brandStale: true } : undefined)
+}
 const ttl = 6 * 3600 * 1000
 function recentLibrary() {
   if (!cached || Date.now() - Date.parse(cached.checked) >= 48 * 3600000) return undefined
@@ -85,15 +95,17 @@ function readLibrary(force = false) {
     Date.now() - Date.parse(cached.checked) < ttl
   )
     return Promise.resolve(cached)
-  if (!pending)
-    pending = request(`library${force ? '?refresh=1' : ''}`, librarySchema)
+  if (!pending) {
+    const flight = request(`library${force ? '?refresh=1' : ''}`, librarySchema)
       .then((value) => {
-        cached = value
+        if (pending === flight) publish(value)
         return value
       })
       .finally(() => {
-        pending = undefined
+        if (pending === flight) pending = undefined
       })
+    pending = flight
+  }
   return pending
 }
 export function useLibrary(active = true) {
@@ -104,35 +116,46 @@ export function useLibrary(active = true) {
   useEffect(() => {
     if (!active) return
     let alive = true
+    let sequence = 0
     function refresh(force = false) {
+      const current = ++sequence
       busy(true)
       setError('')
       readLibrary(force)
-        .then((value) => {
-          if (alive) set(value)
+        .then(() => {
+          if (alive && current === sequence) set(recentLibrary())
         })
         .catch(() => {
-          if (!alive) return
+          if (!alive || current !== sequence) return
           setError('在线图册暂不可用，仍可使用本机搭配。')
-          const recent = recentLibrary()
-          cached = recent ? { ...recent, stale: true } : undefined
-          set(cached)
+          disconnected()
         })
         .finally(() => {
-          if (alive) busy(false)
+          if (alive && current === sequence) busy(false)
         })
     }
     function visibility() {
       if (!document.hidden) refresh()
     }
-    refresh(version > 0)
+    function offline() {
+      ++sequence
+      busy(false)
+      setError('网络已断开，仍可使用本机搭配。')
+      disconnected()
+    }
+    updates.add(set)
+    if (navigator.onLine === false) offline()
+    else refresh(version > 0)
     window.addEventListener('online', visibility)
+    window.addEventListener('offline', offline)
     document.addEventListener('visibilitychange', visibility)
     const timer = setInterval(visibility, ttl)
     return () => {
       alive = false
+      updates.delete(set)
       clearInterval(timer)
       window.removeEventListener('online', visibility)
+      window.removeEventListener('offline', offline)
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [active, version])

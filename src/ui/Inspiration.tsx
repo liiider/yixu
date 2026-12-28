@@ -4,7 +4,7 @@ import { localDate, newItem, newPurchase, photoDate, preferences } from '../doma
 import { choose } from '../domain/outfit'
 import { scenes, styles, type Scene } from '../domain/schema'
 import { useLibrary } from '../services/api'
-import { fromBrand, type BrandLook } from '../services/contracts'
+import { fromBrand, currentCatalog, samePiece, type BrandLook } from '../services/contracts'
 import { useStore } from '../state'
 import { LookPhoto, ItemLine } from './art'
 import { Choice, Segment, Sheet } from './controls'
@@ -106,16 +106,7 @@ function BrandEntry({ entry }: { entry: BrandLook }) {
       })
     } else select()
   }
-  const matching = entry.pieces.flatMap((piece) =>
-    data.items.filter(
-      (i) =>
-        i.source.url === piece.url &&
-        i.source.sku === piece.sku &&
-        i.color === piece.color &&
-        i.category === piece.category &&
-        i.status === '可穿',
-    ),
-  )
+  const matching = data.items.filter((i) => entry.pieces.some((piece) => samePiece(i, piece, localDate())))
   function apply() {
     const next = { ...ctx, scene: entry.scene }
     update({ ctx: next, look: choose(data, next, { keep: matching }) }, '已优先使用衣橱中的同款')
@@ -169,7 +160,7 @@ export function Inspiration({ brand = false }: { brand?: boolean }) {
   const { library, error, loading, refresh } = useLibrary()
   const { ctx, update, go, open, data } = useStore()
   const [tab, set] = useState<'街拍' | '品牌' | '时尚报道'>(brand ? '品牌' : '街拍')
-  const available = library?.brand.filter((m) => m.updated <= localDate() && m.expires >= localDate()) ?? []
+  const available = currentCatalog(library, localDate())
   function apply(scene: Scene) {
     const next = { ...ctx, scene }
     update({ ctx: next, look: choose(data, next) }, `已按${scene}重搭，仅使用衣橱和待确认基础款`)

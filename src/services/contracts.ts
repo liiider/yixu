@@ -172,12 +172,33 @@ export const articleSchema = z.object({
 export const librarySchema = z.object({
   checked: z.iso.datetime(),
   stale: z.boolean(),
+  brandStale: z.boolean().optional(),
   notices: z.array(z.string().max(160)),
   articles: z.array(articleSchema).max(12),
   open: z.array(openLookSchema).max(24),
   brand: z.array(brandLookSchema).max(100),
 })
 export type Library = z.infer<typeof librarySchema>
+
+export function currentCatalog(library: Library | undefined, date: string) {
+  if (!library || (library.brandStale ?? library.stale)) return []
+  return library.brand.filter((entry) => entry.updated <= date && entry.expires >= date)
+}
+export function samePiece(item: Item, piece: BrandLook['pieces'][number], date: string) {
+  const source = item.source
+  return (
+    item.status === '可穿' &&
+    source.verified &&
+    !variantConflict(item) &&
+    (source.kind === '官网' ||
+      (source.kind === '品牌图册' && !!source.expires && source.expires >= date)) &&
+    source.url === piece.url &&
+    source.sku === piece.sku &&
+    !!colorKey(piece.color) &&
+    colorKey(item.color) === colorKey(piece.color) &&
+    item.category === piece.category
+  )
+}
 
 // The feed comes to the device. Neither the user's photo nor their SKU is sent to the catalog.
 export function matchCatalogPiece(looks: BrandLook[], item: Item, date: string) {
@@ -212,18 +233,7 @@ export function exactLook(looks: BrandLook[], items: Item[], date: string) {
       model.expires >= date &&
       model.updated <= date &&
       model.pieces.length === items.length &&
-      model.pieces.every((p) =>
-        items.some(
-          (i) =>
-            i.source.verified &&
-            !variantConflict(i) &&
-            ['官网', '品牌图册'].includes(i.source.kind) &&
-            i.source.url === p.url &&
-            i.source.sku === p.sku &&
-            i.color === p.color &&
-            i.category === p.category,
-        ),
-      ),
+      model.pieces.every((p) => items.some((i) => samePiece(i, p, date))),
   )
 }
 export function guessCategory(name: string) {

@@ -86,6 +86,24 @@ try {
         await page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
         assert.equal(await page.locator('main .silhouette').count(), 4)
         await page.screenshot({ path: `${base}/${width}-${name}-manual.png` })
+        if (name === '今日') {
+          await page.getByRole('button', { name: '查看模特示意' }).click()
+          await page.getByRole('button', { name: '对照单品' }).click()
+          const group = page.getByRole('group', { name: '对照本套单品' })
+          assert.equal(await group.getByRole('button').count(), 4)
+          assert.equal(await page.locator('.model-view > .sketch [data-shape]').count(), 4)
+          if (width < 760) {
+            const drawing = await page.locator('.model-view > .sketch').boundingBox()
+            const tabs = await page.locator('.scene-box').boundingBox()
+            const credit = await page.locator('.model-info').boundingBox()
+            assert.ok(drawing.y >= tabs.y + tabs.height - 1, 'scene tabs cover the model')
+            assert.ok(drawing.y + drawing.height <= credit.y + 1, 'credits cover the model')
+          }
+          await page.screenshot({ path: `${base}/${width}-model-personal.png` })
+          await group.getByRole('button').first().click()
+          await dialog.getByRole('button', { name: '关闭' }).click()
+          await page.getByRole('button', { name: '查看单品组合' }).click()
+        }
       }
     }
     assert.deepEqual(errors, [])

@@ -365,6 +365,7 @@ export async function getLibrary(force = false): Promise<Library> {
     articles,
     open,
     brand: brand.filter((m) => m.updated <= today && m.expires >= today),
+    brandStale: c.status === 'rejected' || c.value.stale,
     stale,
     notices,
   })
