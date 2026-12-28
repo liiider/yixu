@@ -7,6 +7,7 @@ import { getWeather } from '../services/weather'
 import { useStore } from '../state'
 import { Garment, Mini } from './art'
 import { Check, Choice, NumberField, PageHead, Segment, Text } from './controls'
+import { TripBrief } from './TripBrief'
 
 export function Travel() {
   const { data, trip, update, open, go } = useStore()
@@ -23,7 +24,7 @@ export function Travel() {
   const today = localDate()
   const last = addDays(trip.start, trip.days.length - 1)
   const ended = today > last
-  const active = onTrip(trip, today)
+  const active = Boolean(onTrip(trip, today))
   function set(delta: Partial<Trip>, message?: string) {
     update({ trip: { ...trip, ...delta } }, message, Boolean(message))
   }
@@ -166,33 +167,59 @@ export function Travel() {
       </PageHead>
       <div className="journey">
         <section className="stack">
-          <div className="split">
-            <h3>{active ? '旅途中' : ended ? '行程已结束' : '行程安排'}</h3>
-            <Segment
-              label="行程天数"
-              value={`${trip.days.length} 天`}
-              options={['1 天', '2 天', '3 天']}
-              onChange={(v) => length(Number(v[0]))}
-            />
-          </div>
-          <div className="pair">
-            <Text
-              label="目的地"
-              value={trip.city}
-              onChange={(city) => set({ city, days: resetForecast(trip.days) })}
-              placeholder="例如 杭州"
-              disabled={loading || active}
-            />
-            <Text
-              label="出发日期"
-              type="date"
-              value={trip.start}
-              onChange={(start) => {
-                if (start) set({ start, days: resetForecast(trip.days) })
+          {!active && (
+            <TripBrief
+              trip={trip}
+              use={(draft) => {
+                update({ trip: draft }, '行程已排好，可以看看哪几件值得带上。', true)
+                show('')
               }}
-              disabled={loading || active}
             />
-          </div>
+          )}
+          <details>
+            <summary>调整目的地、日期和天数</summary>
+            <div className="stack">
+              <div className="split">
+                <h3>停留天数</h3>
+                <Segment
+                  label="行程天数"
+                  value={`${trip.days.length} 天`}
+                  options={['1 天', '2 天', '3 天']}
+                  onChange={(v) => length(Number(v[0]))}
+                />
+              </div>
+              <div className="pair">
+                <Text
+                  label="目的地"
+                  value={trip.city}
+                  onChange={(city) => set({ city, days: resetForecast(trip.days) })}
+                  placeholder="例如 杭州"
+                  disabled={loading || active}
+                />
+                <Text
+                  label="出发日期"
+                  type="date"
+                  value={trip.start}
+                  onChange={(start) => {
+                    if (start) set({ start, days: resetForecast(trip.days) })
+                  }}
+                  disabled={loading || active}
+                />
+              </div>
+            </div>
+          </details>
+          <h3>
+            {active
+              ? '旅途中'
+              : ended
+                ? '行程已结束'
+                : trip.city
+                  ? trip.city +
+                    ' · ' +
+                    dayLabel(trip.start) +
+                    (trip.days.length > 1 ? ` – ${dayLabel(last)}` : '')
+                  : '行程示例'}
+          </h3>
           <div className="split">
             <Check label="只带一双鞋" checked={trip.oneShoe} onChange={(oneShoe) => set({ oneShoe })} />
             <button
@@ -233,39 +260,42 @@ export function Travel() {
                       trip.days[i].source}
                 </small>
               </div>
-              <div className="row trip-fields">
-                <Choice
-                  label="主要活动"
-                  options={scenes}
-                  value={ctx.scene}
-                  onChange={(scene) => day(i, { scene, walk: scene === '步行' })}
-                />
-                <NumberField
-                  label="温度 °C"
-                  value={trip.days[i].temp}
-                  min={-75}
-                  max={60}
-                  placeholder="待确认"
-                  onChange={(temp) => {
-                    if (temp === undefined || (temp >= -75 && temp <= 60))
-                      day(i, { temp, source: temp === undefined ? '待确认' : '手动' })
-                  }}
-                />
-                <Check
-                  label="走路多"
-                  checked={ctx.walk}
-                  onChange={(walk) =>
-                    day(i, { walk, scene: !walk && ctx.scene === '步行' ? '休闲' : ctx.scene })
-                  }
-                />
-                <Check
-                  label="雨雪"
-                  checked={ctx.rain}
-                  onChange={(rain) =>
-                    day(i, { rain, source: trip.days[i].temp === undefined ? '待确认' : '手动' })
-                  }
-                />
-              </div>
+              <details>
+                <summary>{ctx.walk ? '走路多 · ' : ''}调整活动和天气</summary>
+                <div className="row trip-fields">
+                  <Choice
+                    label="主要活动"
+                    options={scenes}
+                    value={ctx.scene}
+                    onChange={(scene) => day(i, { scene, walk: scene === '步行' })}
+                  />
+                  <NumberField
+                    label="温度 °C"
+                    value={trip.days[i].temp}
+                    min={-75}
+                    max={60}
+                    placeholder="待确认"
+                    onChange={(temp) => {
+                      if (temp === undefined || (temp >= -75 && temp <= 60))
+                        day(i, { temp, source: temp === undefined ? '待确认' : '手动' })
+                    }}
+                  />
+                  <Check
+                    label="走路多"
+                    checked={ctx.walk}
+                    onChange={(walk) =>
+                      day(i, { walk, scene: !walk && ctx.scene === '步行' ? '休闲' : ctx.scene })
+                    }
+                  />
+                  <Check
+                    label="雨雪"
+                    checked={ctx.rain}
+                    onChange={(rain) =>
+                      day(i, { rain, source: trip.days[i].temp === undefined ? '待确认' : '手动' })
+                    }
+                  />
+                </div>
+              </details>
               {!!look.pieces.length && (
                 <div className="day-look">
                   {look.pieces.map((item) => (

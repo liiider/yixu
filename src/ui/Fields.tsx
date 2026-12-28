@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   type Item,
   categories,
@@ -11,9 +12,44 @@ import {
 import { Check, Choice, NumberField, Tags, Text } from './controls'
 
 export type ItemProps = { item: Item; setItem: (i: Item) => void }
+export function MethodQuestion({ item, setItem }: ItemProps) {
+  const [dismissed, skip] = useState(false)
+  if (
+    dismissed ||
+    item.fit.method !== '未知' ||
+    !measures[item.category].some((key) => item.fit[key] !== undefined)
+  )
+    return null
+  return (
+    <div className="stack tight inset">
+      <strong>这张尺码表用的是哪种量法？</strong>
+      <small>围度是量一整圈，平铺宽度只量一面。没写清的话，可以先跳过。</small>
+      <div className="row">
+        {(['成衣围度', '平铺宽度'] as const).map((method) => (
+          <button
+            type="button"
+            className="btn"
+            key={method}
+            onClick={() => setItem({ ...item, fit: { ...item.fit, method } })}
+          >
+            {method}
+          </button>
+        ))}
+        <button type="button" className="link" onClick={() => skip(true)}>
+          先跳过
+        </button>
+      </div>
+    </div>
+  )
+}
 export function FitFields({ item, setItem }: ItemProps) {
   const { fit } = item
-  const patch = (delta: Partial<Item['fit']>) => setItem({ ...item, fit: { ...fit, ...delta } })
+  const patch = (delta: Partial<Item['fit']>) =>
+    setItem({
+      ...item,
+      fit: { ...fit, ...delta },
+      source: { ...item.source, fitQuote: undefined, fitKind: undefined, fitAt: undefined },
+    })
   return (
     <div className="stack">
       <div className="pair">
@@ -69,14 +105,18 @@ export function ItemFields({
           value={item.name}
           onChange={(name) => set({ name })}
           placeholder="例如 牛津纺衬衫"
-          required
         />
         <Choice
           label="类别"
           options={categories}
           value={item.category}
           onChange={(category) =>
-            set({ category, art: undefined, fit: { method: '未知', shoulderType: '未知' } })
+            set({
+              category,
+              art: undefined,
+              fit: { method: '未知', shoulderType: '未知' },
+              source: { ...item.source, fitQuote: undefined, fitKind: undefined, fitAt: undefined },
+            })
           }
         />
         <Text
@@ -84,7 +124,6 @@ export function ItemFields({
           value={item.color}
           onChange={(color) => set({ color })}
           placeholder="例如 浅蓝"
-          required
         />
         <Text label="标码" value={item.size} onChange={(size) => set({ size })} placeholder="如 M、38" />
         <Text label="品牌" value={item.brand} onChange={(brand) => set({ brand })} />

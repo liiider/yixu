@@ -21,6 +21,8 @@ function sceneFor(text: string): Scene | undefined {
 }
 export const blocked = (text: string) =>
   /收藏|打卡|存起来|存为|保存这|穿衣记录|穿过几次|待考虑|月报|就穿这套|穿后反馈/.test(text)
+export const fitQuestion = (text: string) =>
+  /合身|试穿|松紧|紧不紧|会不会紧|会勒|会不会勒|袖口|偏大|偏小|尺码|合适吗|穿上/.test(text)
 export interface AssistantContext {
   data: Data
   ctx: Context
@@ -116,13 +118,19 @@ export function command(input: string, state: AssistantContext): ChangeSet {
     const amount = text.match(/预算(?:是|为|在)?(\d{1,7})/)
     const next = {
       ...purchase,
-      use: scene ?? purchase.use,
+      use: scene ?? (purchase.use || ctx.scene),
       walk: walk || purchase.walk,
       rain: rain || purchase.rain,
       budget: amount ? Number(amount[1]) : purchase.budget,
     }
     const result = analyze(data, next)
-    return { message: `${result.verdict}。${result.notes.join('')}`, purchase: next }
+    if (next.item.name && fitQuestion(text)) {
+      return { message: result.feeling, ...(scene || walk || rain || amount ? { purchase: next } : {}) }
+    }
+    return {
+      message: `${result.verdict}。${result.notes[0] ?? ''}${result.verdict === '建议先试' && !next.tested ? result.feeling : ''}`,
+      purchase: next,
+    }
   }
   const nextCtx = {
     ...ctx,

@@ -331,6 +331,92 @@
 .decision .note {
   background: white;
 }
+.entry-actions .btn {
+  flex: 1 1 126px;
+  min-height: 50px;
+}
+.quick-entry {
+  position: relative;
+  margin-top: 6px;
+}
+.quick-entry .field input {
+  padding: 12px 52px 12px 14px;
+  height: 52px;
+}
+.quick-entry .icon {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  background: var(--ink);
+  color: white;
+  border-radius: 50%;
+}
+.quick-entry .icon:disabled {
+  opacity: 0.34;
+}
+.quick-entry .icon:hover:enabled {
+  background: #364047;
+}
+.disclosure {
+  gap: 6px;
+}
+.draft-summary,
+.fitting-note {
+  padding: 18px;
+  background: var(--fog);
+}
+.draft-summary h3,
+.fitting-note p {
+  margin-top: 5px;
+}
+.draft-summary p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.fitting-note {
+  background: white;
+}
+.fitting-note p {
+  line-height: 1.9;
+}
+.fitting-note .link {
+  margin-top: 6px;
+}
+.decision:focus:not(:focus-visible) {
+  outline: none;
+}
+@media (max-width: 640px) {
+  .decision-product {
+    margin-bottom: 15px;
+    padding-bottom: 15px;
+  }
+  .decision-product > div:first-child {
+    width: 72px;
+    height: 72px;
+    padding: 7px;
+  }
+  .decision > .stack {
+    gap: 14px;
+  }
+  .fitting-note {
+    padding: 14px;
+  }
+}
+.crop-preview img {
+  max-height: 136px;
+  max-width: 45%;
+  object-fit: contain;
+}
+.batch-review {
+  padding: 14px 0;
+}
+.batch-review .split {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
 .block {
   margin-top: 44px;
   border-top: 1px solid var(--line);

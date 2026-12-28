@@ -181,38 +181,54 @@ export function ItemSheet({ item, detail = false }: { item: Item; detail?: boole
         {info && (
           <>
             <SourceLine item={item} />
-            <dl className="spec">
-              {Object.entries({
-                品牌: item.brand,
-                材质: item.material,
-                洗护: item.care,
-                购入价: item.price === undefined ? '' : `¥${item.price}`,
-                版型: item.cut,
-                适用场合: item.scenes.join('、'),
-                功能: [item.walk ? '适合久走' : '', item.rain ? '可防雨' : ''].filter(Boolean).join('、'),
-              })
-                .filter(([, value]) => value)
-                .map(([key, value]) => (
-                  <div key={key}>
-                    <dt>{key}</dt>
-                    <dd>{value}</dd>
+            <details>
+              <summary>查看版型、洗护和尺寸</summary>
+              <div className="stack tight">
+                <dl className="spec">
+                  {Object.entries({
+                    品牌: item.brand,
+                    材质: item.material,
+                    洗护: item.care,
+                    购入价: item.price === undefined ? '' : `¥${item.price}`,
+                    版型: item.cut,
+                    适用场合: item.scenes.join('、'),
+                    功能: [item.walk ? '适合久走' : '', item.rain ? '可防雨' : '']
+                      .filter(Boolean)
+                      .join('、'),
+                  })
+                    .filter(([, value]) => value)
+                    .map(([key, value]) => (
+                      <div key={key}>
+                        <dt>{key}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                </dl>
+                {measures[item.category].some((k) => item.fit[k] !== undefined) && (
+                  <div className="note">
+                    <strong>
+                      {item.reference ? '合身参照 · ' : ''}
+                      {item.fit.method}
+                    </strong>
+                    <p>
+                      {measures[item.category]
+                        .filter((k) => item.fit[k] !== undefined)
+                        .map(
+                          (k) =>
+                            `${item.fit.method === '平铺宽度' ? measureLabels[k].replace('围', '宽') : measureLabels[k]} ${item.fit[k]} cm`,
+                        )
+                        .join(' · ')}
+                    </p>
+                    {item.source.fitQuote && (
+                      <small>
+                        {item.source.fitKind} · {item.source.fitAt?.slice(0, 10)} · 识别摘录　
+                        {item.source.fitQuote}
+                      </small>
+                    )}
                   </div>
-                ))}
-            </dl>
-            {item.fit.method !== '未知' && (
-              <div className="note">
-                <strong>
-                  {item.reference ? '合身参照 · ' : ''}
-                  {item.fit.method}
-                </strong>
-                <p>
-                  {measures[item.category]
-                    .filter((k) => item.fit[k] !== undefined)
-                    .map((k) => `${measureLabels[k]} ${item.fit[k]} cm`)
-                    .join(' · ')}
-                </p>
+                )}
               </div>
-            )}
+            </details>
             {sample ? (
               <button
                 className="btn"

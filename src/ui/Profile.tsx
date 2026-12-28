@@ -101,7 +101,7 @@ export function ProfilePage() {
           <details>
             <summary>合身参照 · {refs.length}</summary>
             <div className="stack tight">
-              <small>分别记录同类成衣。设为参照后，买前会对照同一量法下的尺寸。</small>
+              <small>选一件穿着最自在的旧衣。下次看新衣，就能从你熟悉的感觉开始比。</small>
               {refs.map((i) => (
                 <ItemLine
                   key={i.id}
@@ -217,44 +217,54 @@ export function ProfilePage() {
             <strong>时尚图册与素材来源</strong>
             <ChevronRight size={17} />
           </button>
-          <div className="split">
-            <h3>场景偏好</h3>
-            <small>{p.personalized ? '下次搭配生效' : '个性化已关闭'}</small>
-          </div>
-          <Choice label="分别设置" value={scene} options={[...scenes, '旅行']} onChange={change} />
-          <Tags
-            label="偏好风格"
-            values={pref.styles}
-            options={styles}
-            onChange={(styles) => revise({ styles })}
-          />
-          <div className="pair">
-            <Text
-              label="常用色"
-              value={pref.colors}
-              onChange={(colors) => revise({ colors })}
-              placeholder="蓝、白、灰"
-            />
-            <Choice label="剪裁" value={pref.cut} options={cuts} onChange={(cut) => revise({ cut })} />
-            <Text
-              label="触感偏好"
-              value={pref.sensitivity}
-              onChange={(sensitivity) => revise({ sensitivity })}
-              placeholder="例如 贴肤柔软"
-            />
-            <NumberField
-              label="预算 ¥"
-              value={pref.budget}
-              onChange={(budget) => {
-                if (budget === undefined || (budget >= 0 && budget <= 1e7)) revise({ budget })
-              }}
-            />
-          </div>
-          <div className="row">
-            <Check label="优先久走" checked={pref.walk} onChange={(walk) => revise({ walk })} />
-            <Check label="喜欢叠穿" checked={pref.layering} onChange={(layering) => revise({ layering })} />
-            <Check label="偏好机洗" checked={pref.easyCare} onChange={(easyCare) => revise({ easyCare })} />
-          </div>
+          <details>
+            <summary>场景偏好</summary>
+            <div className="stack">
+              <small>{p.personalized ? '只改你在意的地方，下次搭配时会用到。' : '个性化已关闭'}</small>
+              <Choice label="分别设置" value={scene} options={[...scenes, '旅行']} onChange={change} />
+              <Tags
+                label="偏好风格"
+                values={pref.styles}
+                options={styles}
+                onChange={(styles) => revise({ styles })}
+              />
+              <div className="pair">
+                <Text
+                  label="常用色"
+                  value={pref.colors}
+                  onChange={(colors) => revise({ colors })}
+                  placeholder="蓝、白、灰"
+                />
+                <Choice label="剪裁" value={pref.cut} options={cuts} onChange={(cut) => revise({ cut })} />
+                <Text
+                  label="触感偏好"
+                  value={pref.sensitivity}
+                  onChange={(sensitivity) => revise({ sensitivity })}
+                  placeholder="例如 贴肤柔软"
+                />
+                <NumberField
+                  label="预算 ¥"
+                  value={pref.budget}
+                  onChange={(budget) => {
+                    if (budget === undefined || (budget >= 0 && budget <= 1e7)) revise({ budget })
+                  }}
+                />
+              </div>
+              <div className="row">
+                <Check label="优先久走" checked={pref.walk} onChange={(walk) => revise({ walk })} />
+                <Check
+                  label="喜欢叠穿"
+                  checked={pref.layering}
+                  onChange={(layering) => revise({ layering })}
+                />
+                <Check
+                  label="偏好机洗"
+                  checked={pref.easyCare}
+                  onChange={(easyCare) => revise({ easyCare })}
+                />
+              </div>
+            </div>
+          </details>
         </div>
       </div>
     </main>

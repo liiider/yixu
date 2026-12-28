@@ -56,8 +56,7 @@ test('来源页选择款色和图库，保存后按款号和图片复核，过�
   fireEvent.click(modal().getByText(/指定官网上身图/))
   click('商品视图 1', modal())
   click('官网上身参考 2', modal())
-  fireEvent.click(modal().getByText(/我已核对/))
-  click('确认入橱', modal())
+  click('我有这件，确认入橱', modal())
   await waitFor(async () =>
     expect((await readLocal())?.items[0].source).toMatchObject({
       verified: true,
@@ -113,8 +112,7 @@ test('手填商品网址，编辑洗护、合并同款、筛选和移除', async
   input('标签成分', '麻', modal())
   input('护理要求', '手洗', modal())
   click('休闲', modal())
-  fireEvent.click(modal().getByText(/我已核对/))
-  click('确认入橱', modal())
+  click('我有这件，确认入橱', modal())
   click(/斜纹裤/)
   click('收纳', modal())
   input('可穿状态', '可穿')
@@ -126,8 +124,7 @@ test('手填商品网址，编辑洗护、合并同款、筛选和移除', async
   click('添加单品')
   input('单品名称', '斜纹裤', modal())
   input('颜色', '沙色', modal())
-  fireEvent.click(modal().getByText(/我已核对/))
-  click('确认入橱', modal())
+  click('我有这件，确认入橱', modal())
   expect(modal().getByRole('alert').textContent).toContain('相似')
   click('合并到这件', modal())
   await waitFor(async () =>
@@ -211,6 +208,7 @@ test('按天规划、更新预报、复用和移除衣物、出发和结束', as
   go('旅行')
   click('已出发，只用已带衣物')
   expect(screen.getByText(/确认目的地/)).toBeTruthy()
+  fireEvent.click(screen.getByText('调整目的地、日期和天数'))
   input('目的地', '上海')
   click('2 天')
   fireEvent.click(screen.getByText('只带一双鞋'))
@@ -228,8 +226,7 @@ test('按天规划、更新预报、复用和移除衣物、出发和结束', as
   click('拍照或添加已带衣物')
   input('单品名称', '随行衬衫', modal())
   input('颜色', '淡蓝', modal())
-  fireEvent.click(modal().getByText(/我已核对/))
-  click('确认入橱', modal())
+  click('我有这件，确认入橱', modal())
   const bag = within(screen.getByRole('complementary'))
   fireEvent.click(bag.getByLabelText('牛仔裤'))
   click('已出发，只用已带衣物')

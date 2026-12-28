@@ -36,6 +36,7 @@ test('隔离站点、限制输入和密钥缺失时的降级', async () => {
   expect((await post('assistant', {})).status).toBe(503)
   expect((await post('render', {})).status).toBe(503)
   expect((await post('recognize', {})).status).toBe(503)
+  expect((await post('itinerary', {})).status).toBe(503)
   expect((await post('backup', { user: 'bad' })).status).toBe(400)
   expect((await post('unknown', {})).status).toBe(404)
   expect((await post('product', { url: 'x'.repeat(6000) })).status).toBe(413)

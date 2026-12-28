@@ -135,6 +135,28 @@ export const librarySchema = z.object({
 })
 export type Library = z.infer<typeof librarySchema>
 
+// The feed comes to the device. Neither the user's photo nor their SKU is sent to the catalog.
+export function matchCatalogPiece(looks: BrandLook[], item: Item, date: string) {
+  if (item.source.url || !item.source.sku || !item.color.trim() || !item.brand.trim()) return
+  const candidates = looks.flatMap((look) => {
+    if (
+      look.expires < date ||
+      look.updated > date ||
+      look.author.trim().toLowerCase() !== item.brand.trim().toLowerCase()
+    )
+      return []
+    return look.pieces.flatMap((piece, index) =>
+      piece.sku === item.source.sku && piece.color === item.color && piece.category === item.category
+        ? [fromBrand(look, index).source]
+        : [],
+    )
+  })
+  const [first] = candidates
+  if (!first || candidates.some((source) => source.url !== first.url || source.imageUrl !== first.imageUrl))
+    return
+  return first
+}
+
 export function exactLook(looks: BrandLook[], items: Item[], date: string) {
   return looks.find(
     (model) =>
@@ -155,8 +177,11 @@ export function exactLook(looks: BrandLook[], items: Item[], date: string) {
   )
 }
 export function guessCategory(name: string) {
+  if (/(?:西装|西服)(?:短|长)?裤|西装裙|牛仔裤/.test(name)) return '下装'
+  if (/连衣裙|连体裤/.test(name)) return '连体装'
+  if (/dress\s+shirt|t[ -]?shirt/i.test(name)) return '上装'
   if (/外套|夹克|风衣|大衣|羽绒|西装|冲锋衣|coats?|jacket|blazer|parka/i.test(name)) return '外套'
-  if (/连衣|连体|dress|jumpsuit/i.test(name)) return '连体装'
+  if (/连衣|连体|\bdress(?:es)?\b|jumpsuit/i.test(name)) return '连体装'
   if (/裤|裙|jeans|skirt|trouser|chino|pants|shorts/i.test(name)) return '下装'
   if (/靴|鞋|运动鞋|shoe|boot|sneaker|loafer|trainer/i.test(name)) return '鞋履'
   return '上装'

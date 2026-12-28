@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, RotateCcw } from 'lucide-react'
-import { blocked, command, type ChangeSet } from '../domain/assistant'
+import { blocked, command, fitQuestion, type ChangeSet } from '../domain/assistant'
 import { request, useCapabilities } from '../services/api'
 import { instructionSchema } from '../services/vision'
 import { useStore } from '../state'
@@ -10,7 +10,7 @@ import { Check, Sheet } from './controls'
 const examples = {
   今日: ['保留裤子，换件上衣', '换双更耐走的鞋', '今天休闲一点'],
   衣橱: ['换件外套', '这条裤子在洗', '解锁裤子'],
-  买不买: ['通勤，预算 600 元', '雨天出差', '出差还缺什么鞋'],
+  买不买: ['试穿时怎么感受？', '通勤，预算 600 元', '出差还缺什么鞋'],
   旅行: ['只带一双鞋', '第二天有雨', '第三天走路多'],
   我的: ['以后出差优先考虑走路舒适', '以后通勤优先机洗', '以后休闲喜欢宽松'],
 }
@@ -36,7 +36,8 @@ export function Chat() {
     wait(true)
     type('')
     let result: ChangeSet = command(input, state)
-    if (web && caps?.assistant && !blocked(input) && !result.undo) {
+    const localFit = page === '买不买' && purchase.item.name && fitQuestion(input)
+    if (web && caps?.assistant && !blocked(input) && !result.undo && !localFit) {
       try {
         const response = await request(
           'assistant',
@@ -44,8 +45,8 @@ export function Chat() {
           {
             input,
             page,
-            scene: ctx.scene,
-            pieces: look.pieces.map((i) => ({
+            scene: page === '买不买' ? purchase.use || ctx.scene : ctx.scene,
+            pieces: (page === '买不买' || page === '旅行' ? [] : look.pieces).map((i) => ({
               category: i.category,
               name: i.name,
               color: i.color,
@@ -119,7 +120,7 @@ export function Chat() {
         </div>
         {page === '买不买' ? (
           <p className="note">
-            {purchase.item.name || '待选商品'} · {purchase.use || '用途待确认'}
+            {purchase.item.name || '待选商品'} · {purchase.use || ctx.scene}
           </p>
         ) : page === '旅行' ? (
           <p className="note">

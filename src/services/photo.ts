@@ -1,3 +1,6 @@
+import { photoSchema } from '../domain/schema'
+import type { VisionItem } from './vision'
+
 const palette: [string, number, number, number][] = [
   ['黑色', 25, 25, 28],
   ['炭灰', 65, 67, 72],
@@ -21,6 +24,48 @@ const palette: [string, number, number, number][] = [
 export function closestColor(r: number, g: number, b: number) {
   const delta = (p: (typeof palette)[number]) => (p[1] - r) ** 2 + (p[2] - g) ** 2 + (p[3] - b) ** 2
   return [...palette].sort((a, b) => delta(a) - delta(b))[0][0]
+}
+// An approximate crop stays in memory until the person chooses it in the preview.
+export async function cropGarment(src: string, rect: NonNullable<VisionItem['crop']>) {
+  if (
+    !photoSchema.safeParse(src).success ||
+    rect.x < 0 ||
+    rect.y < 0 ||
+    rect.w < 0.06 ||
+    rect.h < 0.06 ||
+    rect.x + rect.w > 1 ||
+    rect.y + rect.h > 1 ||
+    rect.w * rect.h > 0.9
+  )
+    return
+  const image = new Image()
+  image.src = src
+  try {
+    await image.decode()
+  } catch {
+    return
+  }
+  const width = image.naturalWidth * rect.w
+  const height = image.naturalHeight * rect.h
+  if (Math.min(width, height) < 48) return
+  const scale = Math.min(1, 840 / Math.max(width, height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(width * scale)
+  canvas.height = Math.round(height * scale)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.drawImage(
+    image,
+    image.naturalWidth * rect.x,
+    image.naturalHeight * rect.y,
+    width,
+    height,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  )
+  return photoSchema.safeParse(canvas.toDataURL('image/jpeg', 0.89)).data
 }
 export async function preparePhoto(file: File) {
   if (

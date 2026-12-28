@@ -4,12 +4,65 @@ import { expect, test, vi } from 'vitest'
 import { initialData } from '../src/domain/defaults'
 import { fromBrand } from '../src/services/contracts'
 import { readLocal } from '../src/services/persistence'
-import { preparePhoto } from '../src/services/photo'
+import { preparePhoto, cropGarment } from '../src/services/photo'
 import { exampleLook } from './fixtures'
 import { click, defaultRequest, go, input, modal, mount } from './render'
 
 const photo = 'data:image/jpeg;base64,YWJj'
 const file = new File(['sample'], 'jacket.jpg', { type: 'image/jpeg' })
+test('裁剪只在本机生成预览，无效、过小、整图和解码失败都不留图', async () => {
+  camera()
+  const decode = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal(
+    'Image',
+    class {
+      naturalWidth = 500
+      naturalHeight = 900
+      decode = decode
+    },
+  )
+  const rect = { x: 0.1, y: 0.25, w: 0.48, h: 0.45 }
+  expect(await cropGarment(photo, rect)).toBe(photo)
+  expect(await cropGarment(photo, { ...rect, x: 0.8 })).toBeUndefined()
+  expect(await cropGarment(photo, { ...rect, w: 0.08 })).toBeUndefined()
+  expect(await cropGarment(photo, { x: 0, y: 0, w: 1, h: 1 })).toBeUndefined()
+  expect(await cropGarment('https://example.org/image.webp', rect)).toBeUndefined()
+  decode.mockRejectedValueOnce(new Error('invalid image'))
+  expect(await cropGarment(photo, rect)).toBeUndefined()
+  expect(fetch).not.toHaveBeenCalled()
+})
+test('行程截图可以取消、失败后重试，确认前不发目的地且不写入行程', async () => {
+  camera()
+  let calls = 0
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (!String(url).includes('itinerary')) return defaultRequest(url)
+    calls++
+    if (calls === 1) return new Response(null, { status: 503 })
+    return Response.json({
+      city: '杭州',
+      start: '2027-01-01',
+      days: [{ scene: '约会' }, { scene: '休闲' }],
+    })
+  })
+  await mount()
+  go('旅行')
+  const select = await screen.findByLabelText('选择行程截图')
+  fireEvent.change(select, { target: { files: [file] } })
+  fireEvent.click(await screen.findByText('移除截图'))
+  expect(calls).toBe(0)
+  fireEvent.change(select, { target: { files: [file] } })
+  fireEvent.click(await screen.findByText('同意并识别截图'))
+  expect(await screen.findByText(/行程暂时没读出来/)).toBeTruthy()
+  click('同意并识别截图')
+  fireEvent.click(await screen.findByText('重新整理'))
+  expect((await readLocal())?.trip).toBeUndefined()
+  expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('meteo'))).toBe(false)
+  click('移除截图')
+  fireEvent.change(screen.getByLabelText('选择行程截图'), {
+    target: { files: [new File(['bad'], 'bad.pdf', { type: 'application/pdf' })] },
+  })
+  expect(await screen.findByText(/图片没读清/)).toBeTruthy()
+})
 function camera(width = 32, height = 32) {
   const bitmap = { width, height, close: vi.fn() }
   vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap))
@@ -38,6 +91,7 @@ test('单品照只在本机处理，保留颜色与来源，更换为穿搭照�
   go('衣橱')
   click('添加单品')
   click('照片或截图', modal())
+  input('图片用途', '单品照', modal())
   fireEvent.change(modal().getByLabelText('选择相册图片'), { target: { files: [file] } })
   await modal().findByText(/已按画面中央/)
   expect(modal().getByDisplayValue('外套')).toBeTruthy()
@@ -50,8 +104,7 @@ test('单品照只在本机处理，保留颜色与来源，更换为穿搭照�
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('recognize'))).toBe(false)
   fireEvent.click(modal().getByText(/同意将这张图片/))
   input('单品名称', '出差外套', modal())
-  fireEvent.click(modal().getByText(/我已核对/))
-  click('确认入橱', modal())
+  click('我有这件，确认入橱', modal())
   await waitFor(async () =>
     expect((await readLocal())?.items[0]).toMatchObject({
       photo,
@@ -86,8 +139,12 @@ test('买前尺码表识别有明确同意，可编辑和选择候选，未同�
       : defaultRequest(url),
   )
   click('同意并在线识别')
+  fireEvent.click(await screen.findByRole('button', { name: /款式 1 M/ }))
+  expect(screen.getByDisplayValue('110')).toBeTruthy()
+  expect((screen.getByLabelText('标码') as HTMLInputElement).value).toBe('M')
   fireEvent.click(await screen.findByRole('button', { name: /款式 2 L/ }))
   expect(screen.getByDisplayValue('118')).toBeTruthy()
+  expect((screen.getByLabelText('标码') as HTMLInputElement).value).toBe('L')
   input('预期用途', '通勤')
   click('对比这件商品')
   click('已下单，加入待收货')
@@ -120,8 +177,7 @@ test('多件穿搭照逐件核对，关掉后续候选不会入橱，也不保�
   fireEvent.click(await modal().findByRole('button', { name: '逐件核对 2 件衣物' }))
   expect(modal().getByDisplayValue('立领衬衫')).toBeTruthy()
   input('颜色', '米白', modal())
-  fireEvent.click(modal().getByText(/我已核对/))
-  click('确认入橱', modal())
+  click('我有这件，确认入橱', modal())
   expect(modal().getByDisplayValue('高腰裤')).toBeTruthy()
   click('关闭', modal())
   await waitFor(async () => {
@@ -174,8 +230,7 @@ test('品牌图册同款逐件确认，只有整套在衣橱且同色同款时�
   click('时尚图册')
   click('品牌', modal())
   fireEvent.click(await modal().findByRole('button', { name: /核对款号 sku-3/ }))
-  fireEvent.click(modal().getByText(/我已核对/))
-  click('确认入橱', modal())
+  click('我有这件，确认入橱', modal())
   expect(modal().getAllByText('同款已入橱')).toHaveLength(4)
   click('用已有同款搭配', modal())
   click('查看模特示意')

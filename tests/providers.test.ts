@@ -54,7 +54,11 @@ test('视觉识别与模特接口分别只传允许字段，失败时不泄露�
   const image = 'data:image/png;base64,YWJj'
   const fetcher = vi
     .fn<typeof fetch>()
-    .mockResolvedValueOnce(reply({ items: [{ ...garment, fit: { chest: 80 }, body: 88 }] }))
+    .mockResolvedValueOnce(
+      reply({
+        items: [{ ...garment, fit: { chest: 80, method: '成衣围度' }, fitQuote: '成衣胸围80cm', body: 88 }],
+      }),
+    )
     .mockResolvedValueOnce(Response.json({ data: [{ b64_json: 'YWJj' }] }))
     .mockResolvedValueOnce(Response.json({ data: [] }))
     .mockResolvedValueOnce(reply({ items: [{ name: 'a', price: -1 }] }))
@@ -62,7 +66,7 @@ test('视觉识别与模特接口分别只传允许字段，失败时不泄露�
   vi.stubGlobal('fetch', fetcher)
   const vision = { photo: image, kind: '尺码表', size: 'M' }
   expect(await provider.run('recognize', vision)).toEqual({
-    items: [{ name: '上衣', category: '上装', color: '黑色', material: '棉', fit: { chest: 80 } }],
+    items: [{ ...garment, fit: { chest: 80, method: '成衣围度' }, fitQuote: '成衣胸围80cm' }],
   })
   expect(fetcher.mock.calls[0][1]?.body).toContain(image)
   const dress = { scene: '通勤', pieces: [{ ...garment, photo: image, source: productUrl, body: 88 }] }

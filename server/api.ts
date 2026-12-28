@@ -12,15 +12,17 @@ export interface Settings {
   ai?: ProviderSettings
 }
 export function settings(env: NodeJS.ProcessEnv): Settings {
+  const custom = env.YIXU_AI_BASE_URL?.trim()
+  const openAI = !custom && env.OPENAI_API_KEY?.trim()
   return {
     sync: env.YIXU_SYNC === '1',
     database: '.local/yixu.sqlite',
     origin: env.YIXU_PUBLIC_ORIGIN,
     ai: {
-      base: env.YIXU_AI_BASE_URL,
-      key: env.YIXU_AI_KEY,
-      chatModel: env.YIXU_AI_CHAT_MODEL,
-      imageModel: env.YIXU_AI_IMAGE_MODEL,
+      base: custom || (openAI ? 'https://api.openai.com/v1' : undefined),
+      key: custom ? env.YIXU_AI_KEY?.trim() : openAI || undefined,
+      chatModel: env.YIXU_AI_CHAT_MODEL?.trim() || (openAI ? 'gpt-5.4-mini' : undefined),
+      imageModel: env.YIXU_AI_IMAGE_MODEL?.trim() || undefined,
     },
   }
 }
@@ -72,7 +74,7 @@ export function createApi(config: Settings) {
     }
     const now = Date.now()
     if (traffic.size > 2048) for (const [key, value] of traffic) if (value.until <= now) traffic.delete(key)
-    const group = ['assistant', 'recognize', 'render'].includes(path)
+    const group = ['assistant', 'recognize', 'itinerary', 'render'].includes(path)
       ? 'model'
       : path === 'backup'
         ? 'account'
@@ -114,8 +116,14 @@ export function createApi(config: Settings) {
         const file = config.database
         database ??= import('./backup.ts').then((m) => m.vault(file))
         send(res, 200, await (await database).perform(data))
-      } else if (path === 'assistant' || path === 'recognize' || path === 'render') {
-        send(res, 200, await provider.run(path, await body(req, path === 'recognize' ? 2600000 : 18000)))
+      } else if (
+        path === 'assistant' ||
+        path === 'recognize' ||
+        path === 'itinerary' ||
+        path === 'render'
+      ) {
+        const max = path === 'recognize' || path === 'itinerary' ? 2600000 : 18000
+        send(res, 200, await provider.run(path, await body(req, max)))
       } else send(res, 404, { error: '找不到此服务。' })
     } catch (e) {
       if (e instanceof ServiceError) send(res, e.status, { error: e.message })

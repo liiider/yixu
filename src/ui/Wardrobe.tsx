@@ -6,8 +6,9 @@ import { duplicates, mergeItems, saveItem } from '../domain/wardrobe'
 import { useStore } from '../state'
 import { Garment, ItemLine } from './art'
 import { Check, PageHead, Sheet } from './controls'
-import { ItemFields } from './Fields'
+import { ItemFields, MethodQuestion } from './Fields'
 import { InputSources } from './InputSources'
+import { BatchReview } from './BatchReview'
 
 export function Wardrobe() {
   const { data, open } = useStore()
@@ -145,9 +146,9 @@ export function ItemEditor({
 }) {
   const { data, update, close, open, trip, purchase } = useStore()
   const [item, setItem] = useState(original)
+  const [batch, reviewAll] = useState<Item[]>()
   const [pack, setPack] = useState(target === 'travel')
   const [error, fail] = useState('')
-  const [confirm, ack] = useState(false)
   const [separate, split] = useState(false)
   const existing = data.items.find((i) => i.id === item.id)
   const matches = item.name.trim() && item.color.trim() ? duplicates(data, item) : []
@@ -161,15 +162,16 @@ export function ItemEditor({
   function save(merge?: Item) {
     const parsed = itemSchema.safeParse({
       ...item,
+      color: item.color.trim() || '颜色待确认',
       source: { ...item.source, verified: true },
       art: item.color !== original.color || item.name !== original.name ? undefined : item.art,
     })
     if (!parsed.success) {
-      fail('请核对单品名称、颜色、金额和尺寸。')
-      return
-    }
-    if (!existing && !confirm) {
-      fail('请确认实际拥有这件单品后再添加。')
+      fail(
+        !item.name.trim()
+          ? '发张照片、粘贴链接，或用一句话告诉我是哪件。'
+          : '这件的金额或尺寸好像不太对，展开资料看看。',
+      )
       return
     }
     if (data.items.length >= 1000 && !existing && !merge) {
@@ -200,12 +202,21 @@ export function ItemEditor({
     else if (target === 'brand') open({ type: 'inspiration', brand: true })
     else close()
   }
+  if (batch)
+    return (
+      <Sheet title="确认衣物">
+        <BatchReview items={batch} review={review} />
+        <button type="button" className="link" onClick={() => reviewAll(undefined)}>
+          重新选择
+        </button>
+      </Sheet>
+    )
   return (
     <Sheet
       title={existing ? '编辑单品' : reference ? '添加合身参照' : '添加单品'}
       footer={
-        <button className="btn primary" type="submit" form="edit-item">
-          {existing ? '保存修改' : '确认入橱'}
+        <button className="btn primary" type="submit" form="edit-item" disabled={!item.name.trim()}>
+          {existing ? '保存修改' : '我有这件，确认入橱'}
         </button>
       }
     >
@@ -219,7 +230,7 @@ export function ItemEditor({
       >
         {remaining && (
           <div className="split">
-            <small>穿搭照 · 剩余 {remaining.length + 1} 件待核对</small>
+            <small>剩余 {remaining.length + 1} 件待核对</small>
             <button type="button" className="link" onClick={() => review(remaining)}>
               跳过这件
             </button>
@@ -232,15 +243,41 @@ export function ItemEditor({
         )}
         <InputSources
           item={item}
-          setItem={setItem}
+          setItem={(next) => {
+            setItem(next)
+            fail('')
+            split(false)
+          }}
           official={official}
-          onBatch={existing || target || reference || remaining ? undefined : review}
+          onBatch={existing || target || reference || remaining ? undefined : reviewAll}
         />
-        <ItemFields item={item} setItem={setItem} measuring={reference} />
-        {target === 'travel' && <Check label="同时标为已带上" checked={pack} onChange={setPack} />}
-        {!existing && (
-          <Check label="我已核对类别和颜色，确实拥有这件衣物" checked={confirm} onChange={ack} />
+        {item.name && (
+          <section className="draft-summary">
+            <span className="overline">
+              {item.category}
+              {item.reference ? ' · 合身参照' : ''}
+            </span>
+            <h3>{item.name}</h3>
+            <p>
+              {[
+                item.color || '颜色待确认',
+                item.brand,
+                item.size,
+                item.price !== undefined ? `¥${item.price}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </section>
         )}
+        {item.name && <MethodQuestion item={item} setItem={setItem} />}
+        <details open={existing && reference ? true : undefined}>
+          <summary>{item.name ? '修改单品资料' : '手动填写单品资料'}</summary>
+          <div className="stack">
+            <ItemFields item={item} setItem={setItem} measuring={reference} />
+          </div>
+        </details>
+        {target === 'travel' && <Check label="同时标为已带上" checked={pack} onChange={setPack} />}
         {!!matches.length && (
           <div className="inset">
             <h3>可能是同一件</h3>

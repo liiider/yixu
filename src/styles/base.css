@@ -679,6 +679,16 @@ details > .pair {
   .sheet-inner {
     max-height: calc(100dvh - 16px);
   }
+  .sheet-inner:has(#edit-item, .batch-review) {
+    height: auto;
+  }
+  .sheet:has(#edit-item, .batch-review) {
+    inset: auto 0 0;
+    height: fit-content;
+  }
+  .sheet-body:has(#edit-item, .batch-review) {
+    flex: 0 1 auto;
+  }
   .sheet[open] {
     animation-name: reveal;
   }

@@ -69,11 +69,11 @@ try {
       ['鞋履', '帆布鞋', '白色'],
     ]) {
       await page.getByRole('button', { name: '添加单品' }).click()
+      await dialog.getByText('手动填写单品资料').click()
       await dialog.getByLabel('类别', { exact: true }).selectOption(category)
       await dialog.getByLabel('单品名称').fill(name)
       await dialog.getByLabel('颜色', { exact: true }).fill(color)
-      await dialog.getByLabel(/我已核对/).check()
-      await dialog.getByRole('button', { name: '确认入橱' }).click()
+      await dialog.getByRole('button', { name: '我有这件，确认入橱' }).click()
       await dialog.waitFor({ state: 'hidden' })
     }
     for (const [width, height] of [
