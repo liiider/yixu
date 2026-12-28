@@ -2,6 +2,7 @@ import { ArrowLeftRight, ArrowUpRight, Check, Lock, LockOpen, Plus, Trash2 } fro
 import { useState } from 'react'
 import { catalog, confirmBasic, isSample, newItem } from '../domain/defaults'
 import { alternatives, change, checkLook, choose, reconcile, signature, toggleLock } from '../domain/outfit'
+import { noteSelection } from '../domain/personalization'
 import { type Item, measureLabels, measures, statuses } from '../domain/schema'
 import { removeItem, saveItem } from '../domain/wardrobe'
 import { variantConflict } from '../domain/identity'
@@ -67,7 +68,12 @@ export function ItemSheet({ item, detail = false }: { item: Item; detail?: boole
     const result = next
       ? { ...look, pieces: look.pieces.map((p) => (p.id === item.id ? next : p)) }
       : change(data, ctx, look, item.category)
-    if (signature(result) !== signature(look)) update({ look: result }, `已更换${item.category}`, true)
+    if (signature(result) !== signature(look))
+      update(
+        { look: result, data: next ? noteSelection(data, ctx, next) : data },
+        `已更换${item.category}`,
+        true,
+      )
     else notify('暂时没有更合适的，先留这件。')
     close()
   }
@@ -142,7 +148,7 @@ export function ItemSheet({ item, detail = false }: { item: Item; detail?: boole
                 type="button"
                 onClick={() => {
                   update(
-                    { look: toggleLock(look, item.id) },
+                    { look: toggleLock(look, item.id), data: held ? data : noteSelection(data, ctx, item) },
                     held ? '已解锁' : `本轮换搭会保留${item.name}`,
                     true,
                   )

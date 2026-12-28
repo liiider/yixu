@@ -229,7 +229,8 @@ export function useController() {
     setToast((pending) => (pending === toast ? undefined : pending))
     window.scrollTo({ top: 0 })
   }
-  function start(item?: Item, ctx = s.ctx) {
+  function start(item?: Item, context = s.ctx) {
+    const ctx = { ...context, wish: undefined }
     const next = choose(s.data, ctx, { keep: item ? [item] : [], locks: item ? [item.id] : [] })
     if (item && !next.pieces.some((i) => i.id === item.id)) {
       notify('这件暂不在可穿范围内')

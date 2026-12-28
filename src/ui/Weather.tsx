@@ -48,7 +48,11 @@ export function WeatherSheet() {
       fail('请检查城市和温度（−75 至 60 °C）。')
       return
     }
-    const next = { ...draft, ...weather.data }
+    const next = {
+      ...draft,
+      ...weather.data,
+      wish: sameDayLocks && keepLocks && ctx.scene === draft.scene ? draft.wish : undefined,
+    }
     const locked =
       sameDayLocks && keepLocks
         ? { keep: look.pieces.filter((i) => look.locks.includes(i.id)), locks: look.locks }

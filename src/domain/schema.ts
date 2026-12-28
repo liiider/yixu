@@ -155,6 +155,20 @@ const profileSchema = z.object({
   body: bodySchema,
   consent: z.boolean(),
   personalized: z.boolean(),
+  learnColors: z.boolean().optional(),
+  colorHints: z
+    .partialRecord(
+      z.enum([...scenes, '旅行']),
+      z
+        .array(
+          z.object({
+            tone: z.string().trim().min(1).max(16),
+            count: z.number().int().min(1).max(3),
+          }),
+        )
+        .max(8),
+    )
+    .optional(),
   excluded: z.array(z.enum(categories)).max(4),
   thermal: z.enum(['正常', '怕冷', '怕热']),
   length: field,
@@ -211,12 +225,21 @@ export type Preferences = z.infer<typeof prefSchema>
 export type Trip = z.infer<typeof tripSchema>
 export type Weather = z.infer<typeof weatherSchema>
 export type Data = z.infer<typeof dataSchema>
+export function withoutSignals(data: Data): Data {
+  const profile = { ...data.profile }
+  delete profile.learnColors
+  delete profile.colorHints
+  return { ...data, profile }
+}
 export interface Context extends Weather {
   scene: Scene
   walk: boolean
   cold: boolean
   travel?: boolean
   restricted?: boolean
+  wish?: Pick<Partial<Preferences>, 'colors' | 'cut' | 'styles' | 'easyCare' | 'layering'> & {
+    category?: Category
+  }
 }
 export interface Look {
   pieces: Item[]

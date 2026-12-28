@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { dataSchema, type Data } from '../src/domain/schema.ts'
+import { dataSchema, withoutSignals, type Data } from '../src/domain/schema.ts'
 import { ServiceError } from './remote.ts'
 
 const payload = z
@@ -14,7 +14,7 @@ const payload = z
       .regex(/^[a-zA-Z0-9_-]{3,40}$/)
       .toLowerCase(),
     password: z.string().min(12).max(128),
-    data: dataSchema.optional(),
+    data: dataSchema.transform(withoutSignals).optional(),
   })
   .strict()
 const invalid = () => new ServiceError(401, '账号或口令无法验证。')
@@ -70,7 +70,10 @@ export function vault(path: string) {
         if (!existing || !(existing.sealed instanceof Uint8Array)) throw invalid()
         const clear = unseal(existing.sealed, user, key)
         if (action === 'load')
-          return { updated: existing.updated, data: dataSchema.parse(JSON.parse(clear.toString('utf8'))) }
+          return {
+            updated: existing.updated,
+            data: withoutSignals(dataSchema.parse(JSON.parse(clear.toString('utf8')))),
+          }
         const change =
           action === 'save' && data
             ? db

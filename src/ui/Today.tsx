@@ -122,7 +122,7 @@ export function Today() {
             options={['通勤', '约会', '休闲'] as const}
             value={ctx.scene}
             onChange={(scene) => {
-              const next = { ...ctx, scene }
+              const next = { ...ctx, scene, wish: undefined }
               update(
                 {
                   ctx: next,

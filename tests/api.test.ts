@@ -79,9 +79,20 @@ test('手动备份创建、验证、覆盖、跨设备读取和删除', async ()
   expect((await save({ action: 'create', data })).status).toBe(200)
   expect((await save({ action: 'create', data })).status).toBe(409)
   expect((await save({ action: 'load', password: randomUUID() })).status).toBe(401)
-  const next = { ...data, profile: { ...data.profile, name: '小禾' } }
+  const next = {
+    ...data,
+    profile: {
+      ...data.profile,
+      name: '小禾',
+      learnColors: true,
+      colorHints: { 通勤: [{ tone: '藏青', count: 2 }] },
+    },
+  }
   expect((await save({ action: 'save', data: next })).status).toBe(200)
-  expect((await (await save({ action: 'load' })).json()).data.profile.name).toBe('小禾')
+  const profile = (await (await save({ action: 'load' })).json()).data.profile
+  expect(profile.name).toBe('小禾')
+  expect(profile).not.toHaveProperty('learnColors')
+  expect(profile).not.toHaveProperty('colorHints')
   expect((await save({ action: 'delete' })).status).toBe(200)
   expect((await save({ action: 'load' })).status).toBe(401)
 }, 20000)

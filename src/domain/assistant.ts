@@ -1,5 +1,6 @@
-import { preferences } from './defaults'
-import { change, choose, reconcile, signature, toggleLock } from './outfit'
+import { available, change, choose, rank, reconcile, signature, toggleLock } from './outfit'
+import { lastingRequest, revisePreferences, temporaryWish } from './personalization'
+import { colorMatch } from './styling'
 import { analyze, gap } from './shopping'
 import { plan } from './travel'
 import type { Category, Context, Data, Look, Page, Purchase, Scene, Trip } from './schema'
@@ -9,7 +10,7 @@ export function intentCategory(text: string): Category | undefined {
   if (/裤|半裙|下装/.test(text)) return '下装'
   if (/外套|大衣|风衣|夹克|西装外|羽绒/.test(text)) return '外套'
   if (/鞋|靴/.test(text)) return '鞋履'
-  if (/上衣|上装|针织|毛衣|衬衫|T恤|卫衣/i.test(text)) return '上装'
+  if (/上衣|上装|针织|毛衣|衬衫|衬衣|T恤|卫衣/i.test(text)) return '上装'
 }
 function sceneFor(text: string): Scene | undefined {
   if (/客户|见客|开会|正式|商务/.test(text)) return '见客'
@@ -49,24 +50,7 @@ export function command(input: string, state: AssistantContext): ChangeSet {
   const walk = /走路|步行|耐走|久走|走一|舒服的鞋/.test(text)
   const rain = /下雨|雨天|防雨|有雨/.test(text)
   const kind = intentCategory(text)
-  if (/以后|每次|长期|今后/.test(text)) {
-    const key = /旅行|出差/.test(text) ? '旅行' : (scene ?? ctx.scene)
-    if (!walk && !/机洗|宽松/.test(text)) return { message: '你希望长期优先考虑步行、机洗，还是宽松版型？' }
-    const pref = preferences(data, key, true)
-    const updated = {
-      ...pref,
-      walk: walk || pref.walk,
-      easyCare: /机洗/.test(text) || pref.easyCare,
-      cut: /宽松/.test(text) ? ('宽松' as const) : pref.cut,
-    }
-    return {
-      message: `已更新「${key}」的长期偏好，可在「我的」中修改。`,
-      data: {
-        ...data,
-        profile: { ...data.profile, preferences: { ...data.profile.preferences, [key]: updated } },
-      },
-    }
-  }
+  if (lastingRequest(text)) return revisePreferences(text, data, ctx, walk)
   if (page === '旅行' && trip) {
     if (/一双鞋|两双鞋|多带|放宽/.test(text)) {
       const next = { ...trip, oneShoe: !/两双|多带|放宽/.test(text) }
@@ -132,8 +116,12 @@ export function command(input: string, state: AssistantContext): ChangeSet {
       purchase: next,
     }
   }
+  const replace = text.match(/(?:换|替换)(?!一套)([^，。]+)/)
+  const swap = replace && intentCategory(replace[1])
+  const wish = temporaryWish(text, swap || kind)
   const nextCtx = {
     ...ctx,
+    wish: wish ?? (scene && scene !== ctx.scene ? undefined : ctx.wish),
     scene: scene ?? ctx.scene,
     walk: ctx.walk || walk,
     rain: ctx.rain || rain,
@@ -160,8 +148,38 @@ export function command(input: string, state: AssistantContext): ChangeSet {
     if (!target) return { message: '请说明要锁定或解锁的是哪件单品。' }
     if (look.locks.includes(target.id) !== (hold[1] !== '解锁')) active = toggleLock(look, target.id)
   }
-  const replace = text.match(/(?:换|替换)(?!一套)([^，。]+)/)
-  const swap = replace && intentCategory(replace[1])
+  if (wish?.colors || wish?.cut) {
+    const locked = active.pieces.filter((i) => active.locks.includes(i.id))
+    const candidates = available(data, nextCtx).filter(
+      (i) =>
+        (!wish.category || i.category === wish.category) &&
+        (!wish.colors || colorMatch(i, wish.colors)) &&
+        (!wish.cut || i.cut === wish.cut),
+    )
+    if (!candidates.length)
+      return { message: '这次能穿的衣物里没找到这样的单品。换个颜色，或给我看一张照片吧。' }
+    const wanted = candidates
+      .filter(
+        (i) =>
+          !locked.some(
+            (p) =>
+              p.id !== i.id &&
+              (p.category === i.category ||
+                (p.category === '连体装' && ['上装', '下装'].includes(i.category)) ||
+                (i.category === '连体装' && ['上装', '下装'].includes(p.category))),
+          ),
+      )
+      .sort((a, b) => rank(b, data, nextCtx) - rank(a, data, nextCtx))[0]
+    if (!wanted) return { message: '想穿的这一件和已锁定的单品冲突，先解锁再试吧。' }
+    const next =
+      swap && active.pieces.some((i) => i.category === swap)
+        ? { ...active, pieces: active.pieces.map((i) => (i.category === swap ? wanted : i)) }
+        : choose(data, nextCtx, {
+            keep: [wanted, ...locked.filter((p) => p.id !== wanted.id)],
+            locks: active.locks,
+          })
+    return { ctx: nextCtx, look: next, message: `这次用「${wanted.name}」来搭，长期偏好不变。` }
+  }
   if (swap) {
     const target = active.pieces.find((i) => i.category === swap)
     if (target && active.locks.includes(target.id))
@@ -192,7 +210,7 @@ export function command(input: string, state: AssistantContext): ChangeSet {
         signature(next) === signature(look) ? '没有合适的替代，已保留当前组合。' : '已更新未锁定的单品。',
     }
   }
-  if (scene || walk || rain || nextCtx.cold !== ctx.cold) {
+  if (wish || scene || walk || rain || nextCtx.cold !== ctx.cold) {
     return {
       look: choose(data, nextCtx, {
         keep: active.pieces.filter((i) => active.locks.includes(i.id)),

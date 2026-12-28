@@ -1,4 +1,5 @@
 import { catalog, isSample, preferences } from './defaults'
+import { suggestedColor } from './personalization'
 import { type Category, type Context, type Data, type Item, type Look, styles } from './schema'
 import {
   assemble,
@@ -34,7 +35,7 @@ function slots(data: Data, ctx: Context, keep: Item[]): Category[] {
     apparent(data, ctx) < 19 ||
     ctx.rain ||
     held('外套') ||
-    (preferences(data, ctx.travel ? '旅行' : ctx.scene).layering && ctx.temp < 24)
+    ((ctx.wish?.layering ?? preferences(data, ctx.travel ? '旅行' : ctx.scene).layering) && ctx.temp < 24)
   )
     result.unshift('外套')
   return result.filter((kind) => !data.profile.excluded.includes(kind))
@@ -44,7 +45,11 @@ export const inScene = (item: Item, scene: Context['scene']) =>
   !item.scenes.length || item.scenes.includes(scene)
 const sets = { 通勤: 0, 约会: 1, 休闲: 2, 见客: 1, 步行: 2, 聚餐: 1 }
 export function rank(item: Item, data: Data, ctx: Context) {
-  const pref = preferences(data, ctx.travel ? '旅行' : ctx.scene)
+  const saved = preferences(data, ctx.travel ? '旅行' : ctx.scene)
+  const pref =
+    ctx.wish && (!ctx.wish.category || item.category === ctx.wish.category)
+      ? { ...saved, ...ctx.wish }
+      : saved
   const temp = apparent(data, ctx)
   const set = item.art === undefined ? -1 : Math.floor(item.art / 4)
   let score = item.scenes.includes(ctx.scene) ? 20 : !item.scenes.length ? 10 : 0
@@ -59,6 +64,7 @@ export function rank(item: Item, data: Data, ctx: Context) {
   if ((ctx.walk || ctx.scene === '步行' || pref.walk) && item.category === '鞋履' && item.walk) score += 60
   if (pref.styles.some((style) => styles.indexOf(style) === set)) score += 25
   if (colorMatch(item, pref.colors)) score += 14
+  else if (!pref.colors && suggestedColor(item, data, ctx)) score += 4
   if (pref.cut !== '未指定' && item.cut === pref.cut) score += 10
   if (
     pref.easyCare &&

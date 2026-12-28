@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { z } from 'zod'
-import { dataSchema, type Data } from '../domain/schema'
+import { dataSchema, withoutSignals, type Data } from '../domain/schema'
 import { request, useCapabilities } from '../services/api'
 import { useStore } from '../state'
 import { Check, Segment, Sheet, Text } from './controls'
@@ -30,12 +30,17 @@ export function Account() {
       const result = await request(
         'backup',
         response,
-        { action: actions[mode], user: user.trim(), password, data: writing ? data : undefined },
+        {
+          action: actions[mode],
+          user: user.trim(),
+          password,
+          data: writing ? withoutSignals(data) : undefined,
+        },
         AbortSignal.timeout(60000),
       )
       key('')
       if (result.data) {
-        setRestored(result.data)
+        setRestored(withoutSignals(result.data))
         return
       }
       notify(

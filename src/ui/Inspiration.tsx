@@ -29,7 +29,7 @@ export function StylePicker() {
         preferences: { ...data.profile.preferences, [scene]: { ...pref, styles: choice } },
       },
     }
-    const context = { ...ctx, scene }
+    const context = { ...ctx, scene, wish: undefined }
     update(
       { data: next, ctx: context, look: choose(next, context) },
       choice.length ? '已更新本场景的风格偏好' : '已清除本场景的风格偏好',
@@ -108,7 +108,7 @@ function BrandEntry({ entry }: { entry: BrandLook }) {
   }
   const matching = data.items.filter((i) => entry.pieces.some((piece) => samePiece(i, piece, localDate())))
   function apply() {
-    const next = { ...ctx, scene: entry.scene }
+    const next = { ...ctx, scene: entry.scene, wish: undefined }
     update({ ctx: next, look: choose(data, next, { keep: matching }) }, '已优先使用衣橱中的同款')
     go('今日')
   }
@@ -162,7 +162,7 @@ export function Inspiration({ brand = false }: { brand?: boolean }) {
   const [tab, set] = useState<'街拍' | '品牌' | '时尚报道'>(brand ? '品牌' : '街拍')
   const available = currentCatalog(library, localDate())
   function apply(scene: Scene) {
-    const next = { ...ctx, scene }
+    const next = { ...ctx, scene, wish: undefined }
     update({ ctx: next, look: choose(data, next) }, `已按${scene}重搭，仅使用衣橱和待确认基础款`)
     go('今日')
   }

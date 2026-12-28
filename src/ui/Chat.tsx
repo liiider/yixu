@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, RotateCcw } from 'lucide-react'
 import { blocked, command, fitQuestion, type ChangeSet } from '../domain/assistant'
+import { lastingRequest, temporaryWish } from '../domain/personalization'
 import { request, useCapabilities } from '../services/api'
 import { instructionSchema } from '../services/vision'
 import { useStore } from '../state'
@@ -37,7 +38,15 @@ export function Chat() {
     type('')
     let result: ChangeSet = command(input, state)
     const localFit = page === '买不买' && purchase.item.name && fitQuestion(input)
-    if (web && caps?.assistant && !blocked(input) && !result.undo && !localFit) {
+    if (
+      web &&
+      caps?.assistant &&
+      !blocked(input) &&
+      !result.undo &&
+      !localFit &&
+      !lastingRequest(input) &&
+      !temporaryWish(input)
+    ) {
       try {
         const response = await request(
           'assistant',
@@ -59,7 +68,7 @@ export function Chat() {
         if (
           response.instruction &&
           !blocked(response.instruction) &&
-          (!/以后|长期|今后|每次/.test(response.instruction) || /以后|长期|今后|每次/.test(input))
+          !lastingRequest(response.instruction)
         ) {
           result = command(response.instruction, state)
         } else if (
