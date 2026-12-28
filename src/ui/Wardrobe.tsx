@@ -9,6 +9,8 @@ import { Check, PageHead, Sheet } from './controls'
 import { ItemFields, MethodQuestion } from './Fields'
 import { InputSources } from './InputSources'
 import { BatchReview } from './BatchReview'
+import { attachPhoto, type Candidate, type BatchPiece } from '../services/photo-reading'
+import { GarmentAdjust } from './GarmentAdjust'
 
 export function Wardrobe() {
   const { data, open } = useStore()
@@ -81,7 +83,7 @@ export function Wardrobe() {
               <div className="overline">YOUR FIRST PIECE</div>
               <h2>从手边的一件开始</h2>
             </div>
-            <p>拍张照片、粘贴官网链接，或写下名称和颜色。也可以直接挑选你已经有的基础款。</p>
+            <p>从今天穿的这身开始。给我一张照片、购物截图或商品链接，看看哪些可以直接收进衣橱。</p>
             <div className="row">
               <button type="button" className="btn primary" onClick={() => open({ type: 'basics' })}>
                 挑选基础款 <ChevronRight />
@@ -146,12 +148,14 @@ export function ItemEditor({
 }) {
   const { data, update, close, open, trip, purchase } = useStore()
   const [item, setItem] = useState(original)
-  const [batch, reviewAll] = useState<Item[]>()
+  const [batch, reviewAll] = useState<BatchPiece[]>()
+  const [preview, showPreview] = useState<Candidate>()
+  const [busy, wait] = useState(false)
   const [pack, setPack] = useState(target === 'travel')
   const [error, fail] = useState('')
   const [separate, split] = useState(false)
   const existing = data.items.find((i) => i.id === item.id)
-  const matches = item.name.trim() && item.color.trim() ? duplicates(data, item) : []
+  const matches = item.name.trim() && (item.color.trim() || item.source.sku) ? duplicates(data, item) : []
   function review(items: Item[]) {
     if (!items.length) {
       close()
@@ -160,6 +164,7 @@ export function ItemEditor({
     open({ type: 'edit', item: items[0], remaining: items.slice(1) })
   }
   function save(merge?: Item) {
+    if (busy) return
     const parsed = itemSchema.safeParse({
       ...item,
       color: item.color.trim() || '颜色待确认',
@@ -202,20 +207,12 @@ export function ItemEditor({
     else if (target === 'brand') open({ type: 'inspiration', brand: true })
     else close()
   }
-  if (batch)
-    return (
-      <Sheet title="确认衣物">
-        <BatchReview items={batch} review={review} />
-        <button type="button" className="link" onClick={() => reviewAll(undefined)}>
-          重新选择
-        </button>
-      </Sheet>
-    )
+  if (batch) return <BatchReview items={batch} review={review} back={() => reviewAll(undefined)} />
   return (
     <Sheet
       title={existing ? '编辑单品' : reference ? '添加合身参照' : '添加单品'}
       footer={
-        <button className="btn primary" type="submit" form="edit-item" disabled={!item.name.trim()}>
+        <button className="btn primary" type="submit" form="edit-item" disabled={busy || !item.name.trim()}>
           {existing ? '保存修改' : '我有这件，确认入橱'}
         </button>
       }
@@ -236,10 +233,50 @@ export function ItemEditor({
             </button>
           </div>
         )}
-        {(item.photo || item.art !== undefined || item.source.imageUrl) && (
+        {!item.name && (item.photo || item.art !== undefined || item.source.imageUrl) && (
           <div className="detail-photo small-photo">
             <Garment item={item} />
           </div>
+        )}
+        {item.name && (
+          <section className="draft-summary stack tight" aria-label="单品预览">
+            <div className="summary-label">
+              <div className="summary-image" aria-hidden="true">
+                {preview?.preview ? (
+                  <img src={preview.preview} alt="单品裁剪预览" />
+                ) : (
+                  <Garment item={item} />
+                )}
+              </div>
+              <div>
+                <span className="overline">{item.reference ? '合身参照' : '单品预览'}</span>
+                <h3>{item.name}</h3>
+                {(item.brand || item.price !== undefined) && (
+                  <p>
+                    {[item.brand, item.price !== undefined ? `¥${item.price}` : '']
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+              </div>
+            </div>
+            <GarmentAdjust item={item} setItem={setItem} />
+            {preview?.preview && item.photo !== preview.preview && (
+              <div className="row draft-crop">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => {
+                    if (preview.preview) setItem(attachPhoto(item, preview.preview, preview.origin))
+                  }}
+                >
+                  只保留这张裁剪图
+                </button>
+                <small>选用前看看有没有人像或隐私。</small>
+              </div>
+            )}
+          </section>
         )}
         <InputSources
           item={item}
@@ -249,28 +286,11 @@ export function ItemEditor({
             split(false)
           }}
           official={official}
+          onBusy={wait}
+          onPreview={showPreview}
           onBatch={existing || target || reference || remaining ? undefined : reviewAll}
         />
-        {item.name && (
-          <section className="draft-summary">
-            <span className="overline">
-              {item.category}
-              {item.reference ? ' · 合身参照' : ''}
-            </span>
-            <h3>{item.name}</h3>
-            <p>
-              {[
-                item.color || '颜色待确认',
-                item.brand,
-                item.size,
-                item.price !== undefined ? `¥${item.price}` : '',
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </section>
-        )}
-        {item.name && <MethodQuestion item={item} setItem={setItem} />}
+        {item.name && !matches.length && <MethodQuestion item={item} setItem={setItem} />}
         <details open={existing && reference ? true : undefined}>
           <summary>{item.name ? '修改单品资料' : '手动填写单品资料'}</summary>
           <div className="stack">
@@ -281,7 +301,7 @@ export function ItemEditor({
         {!!matches.length && (
           <div className="inset">
             <h3>可能是同一件</h3>
-            <p className="muted">合并会保留使用中的编号，并补充当前资料。</p>
+            <p className="muted">合并只补空缺，原来的照片、实测和可穿状态都会留下。</p>
             {matches.map((other) => (
               <div key={other.id}>
                 <ItemLine item={other} />

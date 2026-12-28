@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { ImageOff, LockKeyhole } from 'lucide-react'
 import { isSample, localDate } from '../domain/defaults'
 import type { Item } from '../domain/schema'
+import { variantConflict } from '../domain/identity'
 import { Silhouette } from './Silhouette'
 
 export function swatch(color: string) {
@@ -29,6 +30,11 @@ export function swatch(color: string) {
   const matches = Object.entries({
     ...shades,
     灰白: '#e0e0dc',
+    深灰: '#474b51',
+    卡其: '#b5a485',
+    米色: '#e6dcc4',
+    橄榄绿: '#626949',
+    象牙白: '#f7f2e8',
     浅蓝: '#b6d1e3',
     米白: '#ebe4d7',
     深蓝: '#233354',
@@ -54,7 +60,7 @@ export function Garment({ item }: { item: Item }) {
   const [bad, setBad] = useState('')
   const expired =
     item.source.kind === '品牌图册' && (!item.source.expires || item.source.expires < localDate())
-  const url = item.photo || (expired ? undefined : item.source.imageUrl)
+  const url = item.photo || (expired || variantConflict(item) ? undefined : item.source.imageUrl)
   if (url && bad !== url)
     return (
       <img

@@ -48,6 +48,21 @@ try {
     await dialog.getByRole('button', { name: '灰针织', exact: true }).click()
     await dialog.getByRole('button', { name: /确认拥有并入橱/ }).click()
     await page.getByText('1 件单品', { exact: true }).waitFor()
+    const sample = await context.newPage()
+    await sample.setContent('<p style="font:44px Arial;width:530px;padding:25px">White Oxford Shirt</p>')
+    const buffer = await sample.locator('p').screenshot()
+    await sample.close()
+    async function scan() {
+      await page.getByRole('button', { name: '添加单品', exact: true }).click()
+      await dialog.getByRole('button', { name: '照片或截图', exact: true }).click()
+      await dialog
+        .getByLabel('选择相册图片')
+        .setInputFiles({ buffer, mimeType: 'image/png', name: 'clip.png' })
+      await dialog.getByRole('button', { name: '在本机读截图' }).click()
+      await dialog.getByRole('heading', { name: '牛津纺衬衫' }).waitFor({ timeout: 30000 })
+      await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+    }
+    await scan()
     await context.setOffline(true)
     const offline = await page.reload()
     assert.equal(offline?.fromServiceWorker(), true)
@@ -70,6 +85,17 @@ try {
       await page.getByLabel('可穿状态', { exact: true }).selectOption(status)
       await item.waitFor({ timeout: 5000 })
     }
+    await scan()
+    const paths = await page.evaluate(async () => {
+      const cache = await caches.open('yixu-ocr-v7')
+      return (await cache.keys()).map((req) => new URL(req.url).pathname).sort()
+    })
+    assert.deepEqual(paths, [
+      '/ocr-v7/chi_sim.traineddata.gz',
+      '/ocr-v7/core.js',
+      '/ocr-v7/eng.traineddata.gz',
+      '/ocr-v7/worker.js',
+    ])
     await context.setOffline(false)
     const client = await context.newCDPSession(page)
     const { manifest, errors: manifestErrors } = await client.send('Page.getAppManifest')
@@ -82,7 +108,7 @@ try {
     assert.deepEqual(installabilityErrors, [])
 
     assert.deepEqual(errors, [])
-    console.log(`${channel}: installability and 5 offline reloads with immediate wardrobe changes passed`)
+    console.log(`${channel}: installability, 5 offline reloads, online and offline OCR passed`)
   } finally {
     await context.close()
   }

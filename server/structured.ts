@@ -29,6 +29,7 @@ const outputs = {
         brand: nullable,
         size: nullable,
         sku: nullable,
+        labelQuote: nullable,
         material: nullable,
         care: nullable,
         price: optionalNumber,

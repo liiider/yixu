@@ -57,6 +57,7 @@ test('文字里的预算、身体净尺寸和错行尺码不写成商品信息',
           {
             name: '衬衫',
             size: 'M',
+            labelQuote: '尺码 M',
             fit: { method: '成衣围度', chest: 118 },
             fitQuote: 'L 成衣胸围118cm',
           },
@@ -145,7 +146,12 @@ test('尺码表只保留原文支持的成衣数据，照片不量体，不把�
           price: 199,
           priceQuote: '$199',
         },
-        { size: 'L', fit: { method: '成衣围度', chest: 96 }, fitQuote: '身体净胸围 96cm' },
+        {
+          size: 'L',
+          labelQuote: '标码 L',
+          fit: { method: '成衣围度', chest: 96 },
+          fitQuote: '身体净胸围 96cm',
+        },
       ],
     }),
   )

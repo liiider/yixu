@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createApi, settings, type Settings } from './api.ts'
+import { ocrMime } from './ocr-assets.ts'
 
 const mime: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -21,7 +22,7 @@ export function createSite(options: Settings = {}) {
     res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com",
+      "default-src 'self'; script-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com",
     )
     const path = (req.url ?? '/').split('?')[0]
     if (path.startsWith('/api/')) return api.handle(req, res)
@@ -31,8 +32,14 @@ export function createSite(options: Settings = {}) {
       return
     }
     const file = path === '/' ? 'index.html' : path.slice(1)
-    const content = mime[extname(file)]
-    if (!/^(?:(?:assets|looks)\/)?[a-zA-Z0-9_-]+\.[a-z]+$/.test(file) || !content) {
+    const ocr = ocrMime(file)
+    if (ocr && file.endsWith('.js'))
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'",
+      )
+    const content = ocr ?? mime[extname(file)]
+    if ((!ocr && !/^(?:(?:assets|looks)\/)?[a-zA-Z0-9_-]+\.[a-z]+$/.test(file)) || !content) {
       res.writeHead(404)
       res.end()
       return

@@ -4,23 +4,35 @@ import { catalog, confirmBasic, isSample, newItem } from '../domain/defaults'
 import { alternatives, change, checkLook, choose, reconcile, signature, toggleLock } from '../domain/outfit'
 import { type Item, measureLabels, measures, statuses } from '../domain/schema'
 import { removeItem, saveItem } from '../domain/wardrobe'
+import { variantConflict } from '../domain/identity'
 import { useStore } from '../state'
 import { Garment, ItemLine } from './art'
 import { Sheet } from './controls'
 
 export function SourceLine({ item }: { item: Item }) {
   const s = item.source
+  const changed = variantConflict(item)
   return (
     <div className="source-line">
       <small>
-        {[s.kind, s.provider, s.sku, s.priceLabel, s.at.slice(0, 10)].filter(Boolean).join(' · ')}
+        {[s.kind, s.provider, !changed && s.sku, !changed && s.priceLabel, s.at.slice(0, 10)]
+          .filter(Boolean)
+          .join(' · ')}
       </small>
+      {changed && (
+        <small role="status">这件和原款有出入，已收起原款图片。可以重新选款，或用自己的照片。</small>
+      )}
       {s.url && (
         <a href={s.url} target="_blank" rel="noreferrer">
           查看原始来源 <ArrowUpRight size={13} />
         </a>
       )}
       {s.license && <small>{s.license}</small>}
+      {s.sharedUrl && s.sharedUrl !== s.url && (
+        <a href={s.sharedUrl} target="_blank" rel="noreferrer">
+          查看原商品链接 <ArrowUpRight size={13} />
+        </a>
+      )}
       {s.expires && <small>品牌图片授权至 {s.expires}</small>}
       {!!s.proofs?.length && <small>补充依据 · {s.proofs.join('、')}</small>}
       {item.photo && s.photoKind && (

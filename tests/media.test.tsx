@@ -174,7 +174,7 @@ test('多件穿搭照逐件核对，关掉后续候选不会入橱，也不保�
   input('图片用途', '穿搭照', modal())
   fireEvent.change(modal().getByLabelText('选择相册图片'), { target: { files: [file] } })
   fireEvent.click(await modal().findByText('同意并在线识别'))
-  fireEvent.click(await modal().findByRole('button', { name: '逐件核对 2 件衣物' }))
+  fireEvent.click(await screen.findByRole('button', { name: '逐件核对 2 件衣物' }))
   expect(modal().getByDisplayValue('立领衬衫')).toBeTruthy()
   input('颜色', '米白', modal())
   click('我有这件，确认入橱', modal())

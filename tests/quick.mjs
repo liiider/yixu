@@ -51,9 +51,14 @@ async function check(browser, width, height) {
         ? {
             kind: '穿搭照',
             items: [
-              { name: '条纹衫', category: '上装', color: '藏蓝' },
-              { name: '直筒裤', category: '下装', color: '深灰' },
-              { name: '乐福鞋', category: '鞋履', color: '黑色' },
+              { name: '短外套', category: '外套', color: '炭灰', crop: { x: 0, y: 0, w: 0.5, h: 0.5 } },
+              { name: '牛仔裤', category: '下装', color: '靛蓝', crop: { x: 0, y: 0.5, w: 0.48, h: 0.5 } },
+              {
+                name: '德训鞋',
+                category: '鞋履',
+                color: '灰白',
+                crop: { x: 0.51, y: 0.54, w: 0.49, h: 0.46 },
+              },
             ],
           }
         : {
@@ -111,6 +116,8 @@ async function check(browser, width, height) {
     await button(sheet, '同意并在线识别').click()
     const confirm = button(sheet, '确认拥有并加入 3 件')
     await confirm.waitFor()
+    assert.equal(await sheet.locator('.batch-line img').count(), 3)
+    assert.equal(await sheet.getByLabel(/预览小图一起/).isChecked(), false)
     assert.deepEqual(sent, [['kind', 'photo', 'size']])
     assert.equal((await stored())?.items?.length ?? 0, 0)
     await confirm.scrollIntoViewIfNeeded()

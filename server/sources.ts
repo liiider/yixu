@@ -6,11 +6,12 @@ import {
   librarySchema,
   openLookSchema,
   productSchema,
-  cleanProductUrl,
+  safeProductLink,
   type Library,
   type Product,
 } from '../src/services/contracts.ts'
 import { download, ServiceError, validateUrl } from './remote.ts'
+import { colorKey } from '../src/domain/identity.ts'
 
 const stores = [
   'www.asket.com',
@@ -45,9 +46,11 @@ const configured = (key: string) =>
 export function trustedProduct(input: string) {
   const url = validateUrl(input)
   if (![...stores, ...configured('YIXU_PRODUCT_HOSTS')].includes(url.hostname) || url.pathname === '/') {
-    throw new ServiceError(422, '此官网暂未接入。可保留链接，上传截图或手动补充。')
+    throw new ServiceError(422, '这个网站暂时无法直接读取，换张商品截图也可以。')
   }
-  return new URL(cleanProductUrl(url.href))
+  const clean = safeProductLink(url.href)
+  if (!clean) throw new ServiceError(422, '请改用公开商品链接，或者裁掉个人资料后上传截图。')
+  return new URL(clean)
 }
 function allowedImage(input: unknown, base: string) {
   try {
@@ -115,23 +118,49 @@ export function extractProduct(input: string, html: string): Product {
   parser.end(html)
   const root = products.find((p) => p.hasVariant) ?? products[0] ?? {}
   const name = plain(root.name) ?? plain(meta.get('og:title'))
-  if (!name) throw new ServiceError(422, '官网未提供可读取的商品信息，可保留链接并上传截图。')
+  if (
+    !name ||
+    /access denied|forbidden|just a moment|page not found|are you human|captcha|请登录|登录|登陆|访问受限|安全验证|无法访问|请选择地区|页面不存在|找不到页面|^\s*(?:uniqlo|cos|muji|adidas|nike|zara|asket|arket|登录注册|404)(?:\s+(?:US|UK|CN))?\s*$/i.test(
+      name,
+    )
+  )
+    throw new ServiceError(422, '页面没给出商品信息，试试截下商品图和标题。')
   const image = (value: unknown) => allowedImage(typeof value === 'string' ? value : record(value).url, url)
   const images = new Set<string>()
   for (const value of [...list(root.image), meta.get('og:image')]) {
     const src = image(value)
     if (src) images.add(src)
   }
-  const options = root.hasVariant
+  const groups = root.hasVariant
     ? [...(root.sku ? [root] : []), ...list(root.hasVariant)]
     : products.length
       ? products
       : [root]
-  const variants = options.slice(0, 100).map((value) => {
+  // A seller may publish sizes as separate offers on one product. Do not assume
+  // the first offer applies to every size or that all vendors sell one variant.
+  const options = groups
+    .slice(0, 100)
+    .flatMap((value) => {
+      const p = record(value)
+      const offers = list(p.offers).slice(0, 100).map(record)
+      if (offers.length > 1 && offers.every((o) => o.size || o.sku || o.color))
+        return offers.map((o) => {
+          const sameColor = !o.color || colorKey(label(o.color) ?? '') === colorKey(label(p.color) ?? '')
+          return { ...p, ...o, image: o.image ?? (sameColor ? p.image : undefined), offers: o }
+        })
+      return [{ ...p, offers: offers.length === 1 ? offers[0] : undefined }]
+    })
+    .slice(0, 100)
+  const title = meta.get('og:title') ?? ''
+  const shade = title.match(/^(white|black|navy|grey|gray|blue|brown|red|green|pink|ivory|beige)\s+/i)?.[1]
+  const variants = options.map((value) => {
     const p = record(value)
-    const offer = record(list(p.offers ?? root.offers)[0])
-    const price = plain(offer.price ?? meta.get('product:price:amount'))
-    const code = plain(offer.priceCurrency ?? meta.get('product:price:currency'))?.toUpperCase()
+    const offer = record(p.offers)
+    const primary = p.sku && p.sku === root.sku
+    const color = label(p.color ?? (primary ? (meta.get('product:color') ?? shade) : undefined))
+    const metaPrice = (primary || options.length === 1) && offer.price === undefined
+    const price = plain(metaPrice ? meta.get('product:price:amount') : offer.price)
+    const code = plain(metaPrice ? meta.get('product:price:currency') : offer.priceCurrency)?.toUpperCase()
     const gallery = [
       ...new Set(
         list(p.image)
@@ -142,19 +171,30 @@ export function extractProduct(input: string, html: string): Product {
     const source = gallery[0]
     if (source) images.add(source)
     return {
-      sku: plain(p.sku ?? p.productID ?? root.productGroupID),
-      color: label(p.color ?? root.color),
-      size: label(p.size ?? root.size),
+      sku: plain(p.sku ?? p.productID ?? p.mpn ?? root.productGroupID),
+      color,
+      material: label(p.material),
+      size: label(p.size),
       image: source,
       gallery,
       price: price && /^\d+(\.\d+)?$/.test(price) && Number(price) <= 10000000 ? Number(price) : undefined,
       currency: code && /^[A-Z]{3}$/.test(code) ? code : undefined,
     }
   })
+  const selected = options.flatMap((p, i) => {
+    const address = record(p).url
+    if (typeof address !== 'string' || !address.trim() || !URL.canParse(address, url)) return []
+    const match = safeProductLink(new URL(address, url).href)
+    return match === url && variants[i].sku ? [i] : []
+  })
+  const siteBrand =
+    new URL(url).hostname === 'www.uniqlo.com' && /\buniqlo\b/i.test(name) ? 'UNIQLO' : undefined
   return productSchema.parse({
     name,
     url,
-    brand: label(root.brand),
+    basis: products.length ? 'structured' : 'preview',
+    selected: selected.length === 1 ? selected[0] : undefined,
+    brand: label(root.brand) ?? plain(meta.get('product:brand')) ?? siteBrand,
     material: label(root.material),
     images: [...images].slice(0, 15),
     variants,
@@ -168,7 +208,7 @@ export async function getProduct(input: string) {
     return extractProduct(url.href, await download(url, 4_000_000, 15000))
   } catch (e) {
     if (e instanceof ServiceError && e.status === 422) throw e
-    throw new ServiceError(502, '官网暂时无法读取。请保留链接，改用商品截图或手动录入。')
+    throw new ServiceError(502, '暂时没能读到商品页，换张商品截图就能继续。')
   }
 }
 

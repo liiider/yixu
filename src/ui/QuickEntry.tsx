@@ -1,6 +1,6 @@
 import { ArrowUp, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { readDescription } from '../domain/intake'
+import { productShare, splitGarments } from '../domain/listing'
 import type { Purchase } from '../domain/schema'
 import { request } from '../services/api'
 import { visionSchema, type VisionItem } from '../services/vision'
@@ -16,7 +16,7 @@ export function QuickEntry({
   provider?: string
   disabled: boolean
   apply: (entries: VisionItem[], conditions: Partial<Purchase>) => void
-  link: (address: string) => void
+  link: (address: string, reading?: VisionItem) => void
   shopping: boolean
 }) {
   const [text, set] = useState('')
@@ -24,7 +24,7 @@ export function QuickEntry({
   const [working, wait] = useState(false)
   const latest = useRef<AbortController | null>(null)
   useEffect(() => () => latest.current?.abort(), [])
-  const url = /^https?:\/\//i.test(text.trim())
+  const url = /https?:\/\//i.test(text)
   const description = text.trim()
   function done(items: VisionItem[]) {
     const candidates = items.filter(
@@ -56,11 +56,16 @@ export function QuickEntry({
   function local() {
     if (!description || disabled || working) return
     if (url) {
-      link(description)
+      const share = productShare(description)
+      if (!share?.address) {
+        if (share?.reading) done([share.reading])
+        else explain('请换成公开商品页或截图，订单和登录链接不适合在这里打开。')
+        return
+      }
+      link(share.address, share.reading)
       return
     }
-    const parts = description.split(/、|[；;\n]|还有|以及|和(?=[^，。]{1,8}?(?:鞋|裤|裙|外套|衫|毛衣|恤))/)
-    const items = parts.map(readDescription).filter((i) => i !== undefined)
+    const items = splitGarments(description)
     if (items.length > 12) {
       explain('一次最多整理 12 件，分两次试试。')
       return
@@ -68,7 +73,7 @@ export function QuickEntry({
     done(items)
   }
   async function online() {
-    if (!description || url || working || disabled) return
+    if (!description || url || working || disabled || description.length > 500) return
     const pending = new AbortController()
     latest.current = pending
     wait(true)
@@ -95,9 +100,9 @@ export function QuickEntry({
             value={text}
             disabled={disabled || working}
             type="text"
-            maxLength={url ? 2048 : 500}
+            maxLength={2048}
             enterKeyHint="go"
-            placeholder={shopping ? '比如「通勤穿，米白衬衫 399 元」' : '比如「深灰短外套，M 码」'}
+            placeholder={shopping ? '比如「通勤穿，米白衬衫 399 元」' : '贴链接，或说「白衬衫、牛仔裤」'}
             onChange={(e) => {
               set(e.target.value)
               explain('')
@@ -121,7 +126,7 @@ export function QuickEntry({
           <ArrowUp />
         </button>
       </div>
-      {description && provider && !url && (
+      {description && provider && !url && description.length <= 500 && (
         <div className="split disclosure">
           <small>只将这句话发送至 {provider}</small>
           <button className="link" type="button" disabled={disabled || working} onClick={online}>

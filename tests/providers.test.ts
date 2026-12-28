@@ -56,7 +56,15 @@ test('视觉识别与模特接口分别只传允许字段，失败时不泄露�
     .fn<typeof fetch>()
     .mockResolvedValueOnce(
       reply({
-        items: [{ ...garment, fit: { chest: 80, method: '成衣围度' }, fitQuote: '成衣胸围80cm', body: 88 }],
+        items: [
+          {
+            ...garment,
+            labelQuote: '棉 合体',
+            fit: { chest: 80, method: '成衣围度' },
+            fitQuote: '成衣胸围80cm',
+            body: 88,
+          },
+        ],
       }),
     )
     .mockResolvedValueOnce(Response.json({ data: [{ b64_json: 'YWJj' }] }))

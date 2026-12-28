@@ -15,7 +15,14 @@ export function SourceDetails({
   explain: (message: string) => void
   onRemovePhoto: () => void
 }) {
-  const checkBrand = !!(brand && item.source.sku && !item.source.url && item.color && item.brand)
+  const checkBrand = !!(
+    brand &&
+    item.source.sku &&
+    !item.source.imported &&
+    item.source.kind !== '品牌图册' &&
+    item.color &&
+    item.brand
+  )
   const { library } = useLibrary(checkBrand)
   const catalog =
     checkBrand && library && !library.stale
@@ -40,6 +47,7 @@ export function SourceDetails({
                   source: {
                     ...item.source,
                     ...catalog,
+                    sharedUrl: item.source.url,
                     proofs: [...new Set([...(item.source.proofs ?? []), item.source.kind])],
                   },
                 })

@@ -27,6 +27,8 @@ export function Sheet({
       className={`sheet${wide ? ' wide' : ''}`}
       aria-labelledby={label}
       onCancel={(e) => {
+        // A cancelled file picker also emits a bubbling cancel event.
+        if (e.target !== e.currentTarget) return
         e.preventDefault()
         close()
       }}
@@ -187,16 +189,18 @@ export function Choice<T extends string>({
   options,
   onChange,
   optional,
+  disabled = false,
 }: {
   label: string
   value: T
   options: readonly T[]
   onChange: (v: T) => void
   optional?: string
+  disabled?: boolean
 }) {
   return (
     <Field label={label}>
-      <select value={value} onChange={(e) => onChange(e.target.value as T)}>
+      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as T)}>
         {optional && <option value="">{optional}</option>}
         {options.map((option) => (
           <option key={option}>{option}</option>

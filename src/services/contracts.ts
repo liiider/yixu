@@ -1,10 +1,12 @@
 import { z } from 'zod'
 import { categories, scenes, secureUrl, type Item } from '../domain/schema.ts'
 import { newItem } from '../domain/defaults.ts'
+import { brandKey, colorKey, variantConflict } from '../domain/identity.ts'
 
 const line = z.string().trim().min(1).max(100)
 const variant = z.object({
   sku: line.optional(),
+  material: line.optional(),
   size: line.optional(),
   color: line.optional(),
   price: z.number().nonnegative().max(10000000).optional(),
@@ -17,6 +19,8 @@ const variant = z.object({
 })
 export const productSchema = z.object({
   name: line,
+  basis: z.enum(['structured', 'preview']).optional(),
+  selected: z.number().int().nonnegative().max(99).optional(),
   brand: line.optional(),
   url: secureUrl,
   images: z.array(secureUrl).max(15),
@@ -29,10 +33,41 @@ export function cleanProductUrl(input: string) {
   const url = new URL(secureUrl.parse(input))
   url.hash = ''
   for (const key of [...url.searchParams.keys()]) {
-    if (!/^(variant|color|size|sku|id|pid|colorCode)$/i.test(key)) url.searchParams.delete(key)
+    if (!/^(variant|color|size|sku|id|pid|colorCode|colorDisplayCode|sizeDisplayCode)$/i.test(key))
+      url.searchParams.delete(key)
   }
   url.searchParams.sort()
   return url.href
+}
+// Keep original, public product identifiers only. Never persist a raw share message.
+export function safeProductLink(raw: string) {
+  const valid = secureUrl.safeParse(raw.trim())
+  if (!valid.success) return
+  const url = new URL(valid.data)
+  if (
+    !/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/i.test(url.hostname) ||
+    /\.(?:local|internal|localhost)$/i.test(url.hostname)
+  )
+    return
+  let path: string
+  try {
+    path = decodeURIComponent(url.pathname)
+  } catch {
+    return
+  }
+  if (
+    /(?:^|[/.=_-])(?:orders?|orderdetail|checkout|account|passport|login|loginpage|logout|oauth|auth|payment|cart|address|signin|profile|member|session|token|password|confirmorder|private|trade)(?:$|[/.=_-])/i.test(
+      path,
+    ) ||
+    /(?:^|\.)(?:login|account|order|pay|passport|trade)\./i.test(url.hostname) ||
+    /%[a-f0-9]{2}|@|\?/.test(path)
+  )
+    return
+  const clean = new URL(cleanProductUrl(valid.data))
+  for (const [key, value] of clean.searchParams) {
+    if (!/^[\p{L}\d_. -]{1,80}$/u.test(value)) clean.searchParams.delete(key)
+  }
+  return clean.href
 }
 export function photosFor(product: Product, variantIndex: number) {
   const v = product.variants[variantIndex]
@@ -42,7 +77,13 @@ export function photosFor(product: Product, variantIndex: number) {
   return v.image ? [v.image] : []
 }
 export function findMatch(product: Product, item: Item) {
-  if (item.source.kind !== '官网' || item.source.url !== product.url) return -1
+  if (
+    item.source.kind !== '官网' ||
+    item.source.url !== product.url ||
+    product.basis === 'preview' ||
+    variantConflict(item)
+  )
+    return -1
   const { sku, productColor, productSize } = item.source
   if (!sku && product.variants.length !== 1) return -1
   const indices = product.variants.flatMap((v, i) =>
@@ -76,7 +117,10 @@ export function verifiedModel(item: Item) {
   if (
     !s.verified ||
     s.kind !== '官网' ||
-    s.modelColor !== item.color ||
+    variantConflict(item) ||
+    !s.modelColor ||
+    !colorKey(item.color) ||
+    colorKey(s.modelColor) !== colorKey(item.color) ||
     s.modelCategory !== item.category ||
     s.modelSku !== s.sku
   )
@@ -137,16 +181,21 @@ export type Library = z.infer<typeof librarySchema>
 
 // The feed comes to the device. Neither the user's photo nor their SKU is sent to the catalog.
 export function matchCatalogPiece(looks: BrandLook[], item: Item, date: string) {
-  if (item.source.url || !item.source.sku || !item.color.trim() || !item.brand.trim()) return
+  if (
+    item.source.imported ||
+    item.source.kind === '品牌图册' ||
+    !item.source.sku ||
+    !colorKey(item.color) ||
+    !item.brand.trim()
+  )
+    return
   const candidates = looks.flatMap((look) => {
-    if (
-      look.expires < date ||
-      look.updated > date ||
-      look.author.trim().toLowerCase() !== item.brand.trim().toLowerCase()
-    )
+    if (look.expires < date || look.updated > date || brandKey(look.author) !== brandKey(item.brand))
       return []
     return look.pieces.flatMap((piece, index) =>
-      piece.sku === item.source.sku && piece.color === item.color && piece.category === item.category
+      piece.sku === item.source.sku &&
+      colorKey(piece.color) === colorKey(item.color) &&
+      piece.category === item.category
         ? [fromBrand(look, index).source]
         : [],
     )
@@ -167,6 +216,7 @@ export function exactLook(looks: BrandLook[], items: Item[], date: string) {
         items.some(
           (i) =>
             i.source.verified &&
+            !variantConflict(i) &&
             ['官网', '品牌图册'].includes(i.source.kind) &&
             i.source.url === p.url &&
             i.source.sku === p.sku &&
@@ -180,7 +230,12 @@ export function guessCategory(name: string) {
   if (/(?:西装|西服)(?:短|长)?裤|西装裙|牛仔裤/.test(name)) return '下装'
   if (/连衣裙|连体裤/.test(name)) return '连体装'
   if (/dress\s+shirt|t[ -]?shirt/i.test(name)) return '上装'
-  if (/外套|夹克|风衣|大衣|羽绒|西装|冲锋衣|coats?|jacket|blazer|parka/i.test(name)) return '外套'
+  if (
+    /外套|夹克|风衣|大衣|羽绒|西装|冲锋衣|棉服|棒球服|皮衣|防晒衣|马甲|coats?|jacket|blazer|parka/i.test(
+      name,
+    )
+  )
+    return '外套'
   if (/连衣|连体|\bdress(?:es)?\b|jumpsuit/i.test(name)) return '连体装'
   if (/裤|裙|jeans|skirt|trouser|chino|pants|shorts/i.test(name)) return '下装'
   if (/靴|鞋|运动鞋|shoe|boot|sneaker|loafer|trainer/i.test(name)) return '鞋履'
@@ -194,19 +249,21 @@ export function toProduct(p: Product, index: number, picture: number): Item {
     color: v?.color ?? '',
     brand: p.brand ?? '',
     size: v?.size ?? '',
-    material: p.material ?? '',
+    material: v?.material ?? p.material ?? '',
     price: v?.currency === 'CNY' ? v.price : undefined,
-    evidence: '商家标注',
+    evidence: p.basis === 'preview' ? '未填写' : '商家标注',
     source: {
-      kind: '官网',
+      kind: p.basis === 'preview' ? '商品链接' : '官网',
       at: p.checked,
-      imported: true,
+      imported: p.basis !== 'preview',
       provider: new URL(p.url).hostname,
       url: p.url,
       sku: v?.sku,
       productColor: v?.color,
       productSize: v?.size,
-      imageUrl: photosFor(p, index)[Math.max(0, picture)],
+      productBrand: p.brand,
+      imageUrl:
+        p.basis === 'preview' && picture < 0 ? undefined : photosFor(p, index)[Math.max(0, picture)],
       priceLabel: v?.price !== undefined ? `${String(v.price)} ${v.currency ?? '币种待核对'}` : undefined,
     },
   }
@@ -223,6 +280,9 @@ export function fromBrand(look: BrandLook, index: number): Item {
     source: {
       kind: '品牌图册',
       provider: look.author,
+      productBrand: look.author,
+      productCategory: p.category,
+      productColor: p.color,
       at: new Date().toISOString(),
       sku: p.sku,
       url: p.url,
