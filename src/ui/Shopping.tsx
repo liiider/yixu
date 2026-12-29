@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Plus, RotateCcw } from 'lucide-react'
 import { newItem, newPurchase, preferences } from '../domain/defaults'
+import { variantConflict } from '../domain/identity'
 import {
   categories,
   itemSchema,
@@ -10,13 +11,13 @@ import {
   type Measure,
   type Scene,
 } from '../domain/schema'
-import { analyze, cost, gap } from '../domain/shopping'
+import { analyze, concerns, cost, gap } from '../domain/shopping'
 import { saveItem } from '../domain/wardrobe'
 import { useStore } from '../state'
 import { Garment, ItemLine } from './art'
 import { Check, Choice, Field, NumberField, PageHead, Sheet } from './controls'
 import { ItemFields, MethodQuestion } from './Fields'
-import { InputSources } from './InputSources'
+import { InputSources, type Supplement } from './InputSources'
 
 export function Shopping() {
   const { purchase: draft, ctx, data, patchPurchase, open, update } = useStore()
@@ -27,10 +28,39 @@ export function Shopping() {
   )
   const orders = data.items.filter((i) => i.status === '待收货')
   const [error, fail] = useState('')
+  const [showConcerns, askConcern] = useState(false)
   const result = analyze(data, purchase)
   const ready = !!item.name.trim()
   const target = { ...item, color: item.color.trim() || '颜色待确认' }
   const reveal = useRef(false)
+  const source = useRef<Supplement>(null)
+  function reviseProduct(value: typeof item, fromSource = false) {
+    const same =
+      !!item.name &&
+      value.id === item.id &&
+      value.name === item.name &&
+      value.category === item.category &&
+      value.color === item.color &&
+      value.size === item.size &&
+      value.brand === item.brand &&
+      value.source.sku === item.source.sku &&
+      value.source.url === item.source.url
+    if (!same) askConcern(false)
+    if (fromSource)
+      reveal.current =
+        !!value.name.trim() &&
+        (!same || item.fit !== value.fit || item.price !== value.price || item.care !== value.care)
+    fail('')
+    patchPurchase({
+      item: value,
+      compared: fromSource ? !!value.name.trim() : same && purchase.compared,
+      use: draft.use || ctx.scene,
+      tested: same && purchase.tested,
+      concern: same ? purchase.concern : undefined,
+      acceptedPrice: same && item.price === value.price ? purchase.acceptedPrice : undefined,
+      referenceId: value.category === item.category ? purchase.referenceId : undefined,
+    })
+  }
   useLayoutEffect(() => {
     if (!reveal.current || !item.name.trim()) return
     reveal.current = false
@@ -42,7 +72,19 @@ export function Shopping() {
   }, [item])
   function clear() {
     update({ purchase: newPurchase() })
+    askConcern(false)
     fail('')
+  }
+  function confirmOrder() {
+    if (!result.repeated) return order()
+    const prior = result.repeated
+    open({
+      type: 'confirm',
+      title: '又买了一件吗？',
+      body: `衣橱已有「${prior.name}」${[prior.color, prior.size, prior.status].filter(Boolean).join(' · ')}。如果是同一件，取消就好。`,
+      action: '是，另记一件',
+      confirm: order,
+    })
   }
   function order() {
     const parsed = itemSchema.safeParse({
@@ -70,7 +112,21 @@ export function Shopping() {
       '已记录待收货，确认留下前不参与搭配',
       true,
     )
+    askConcern(false)
     fail('')
+  }
+  function setTested(tested: boolean) {
+    askConcern(false)
+    patchPurchase({ tested, concern: undefined })
+  }
+  function confirmProperty(delta: Partial<typeof item>) {
+    patchPurchase({
+      item: { ...item, ...delta },
+      compared: true,
+      tested: purchase.tested,
+      concern: purchase.concern,
+      acceptedPrice: delta.price === undefined ? purchase.acceptedPrice : undefined,
+    })
   }
   const ref = result.ref
   return (
@@ -104,22 +160,12 @@ export function Shopping() {
             )}
           </div>
           <InputSources
+            ref={source}
             key={item.id}
             shopping
             item={item}
             onConditions={(conditions) => patchPurchase(conditions)}
-            setItem={(value) => {
-              reveal.current =
-                !!value.name.trim() && (!item.name || item.name !== value.name || item.fit !== value.fit)
-              fail('')
-              patchPurchase({
-                item: value,
-                compared: !!value.name.trim(),
-                use: draft.use || ctx.scene,
-                tested: false,
-                referenceId: value.category === item.category ? purchase.referenceId : undefined,
-              })
-            }}
+            setItem={(value) => reviseProduct(value, true)}
             onProof={(kind, detail) =>
               patchPurchase((old) => ({
                 proofs: [...old.proofs.filter((i) => i.kind !== kind), { kind, detail }],
@@ -129,17 +175,7 @@ export function Shopping() {
           <details>
             <summary>{ready ? '修改商品资料' : '手动填写商品资料'}</summary>
             <div className="stack">
-              <ItemFields
-                shopping
-                item={item}
-                setItem={(value) =>
-                  patchPurchase({
-                    item: value,
-                    referenceId: value.category === item.category ? purchase.referenceId : undefined,
-                    tested: false,
-                  })
-                }
-              />
+              <ItemFields shopping item={item} setItem={(value) => reviseProduct(value)} />
             </div>
           </details>
           <details>
@@ -196,7 +232,7 @@ export function Shopping() {
               <Check
                 label="已试穿目标尺码，确认合身和活动空间"
                 checked={purchase.tested}
-                onChange={(tested) => patchPurchase({ tested })}
+                onChange={setTested}
               />
             </div>
           </details>
@@ -221,7 +257,15 @@ export function Shopping() {
                 <span className="overline">{item.brand || item.category}</span>
                 <h3>{item.name || '款式待确认'}</h3>
                 <small>
-                  {[item.color, item.size, item.price === undefined ? undefined : `¥${item.price}`]
+                  {[
+                    item.color,
+                    item.size,
+                    item.price === undefined
+                      ? !variantConflict(item)
+                        ? item.source.priceLabel
+                        : undefined
+                      : `¥${item.price}`,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </small>
@@ -250,23 +294,152 @@ export function Shopping() {
                   <p key={s}>{s}</p>
                 ))}
               </div>
-              <div className="fitting-note">
-                <h3>{purchase.tested ? '试穿合身' : '试穿时，感受一下'}</h3>
-                <p>{purchase.tested ? '最重要的一点，你自己穿着觉得自在。' : result.feeling}</p>
+              {result.next === '防雨' && (
+                <button type="button" className="btn" onClick={() => confirmProperty({ rain: true })}>
+                  标签写明可以防雨
+                </button>
+              )}
+              {result.next === '久走' && (
+                <button type="button" className="btn" onClick={() => confirmProperty({ walk: true })}>
+                  已确认适合久走
+                </button>
+              )}
+              {result.next === '护理' && (
+                <div className="row">
+                  <button type="button" className="btn" onClick={() => source.current?.pick('水洗标')}>
+                    拍水洗标
+                  </button>
+                  {item.care.length <= 96 && (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() =>
+                        confirmProperty({ care: [item.care, '可机洗'].filter(Boolean).join('、') })
+                      }
+                    >
+                      水洗标写着可机洗
+                    </button>
+                  )}
+                </div>
+              )}
+              {result.next === '价格' && (
+                <div className="row">
+                  <button type="button" className="btn" onClick={() => source.current?.pick('商品截图')}>
+                    用截图补价格
+                  </button>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      const input = document.getElementById('purchase-price')
+                      const details = input?.closest('details')
+                      if (details) details.open = true
+                      input?.focus()
+                    }}
+                  >
+                    核对人民币到手价
+                  </button>
+                </div>
+              )}
+              {result.next === '预算' && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => patchPurchase({ acceptedPrice: item.price })}
+                >
+                  这个价格可以接受
+                </button>
+              )}
+              {item.price !== undefined && purchase.acceptedPrice === item.price && (
                 <button
                   type="button"
                   className="link"
-                  aria-pressed={purchase.tested}
-                  onClick={() => patchPurchase({ tested: !purchase.tested })}
+                  onClick={() => patchPurchase({ acceptedPrice: undefined })}
                 >
-                  {purchase.tested ? '还要再试' : '试过了，穿着舒服'}
+                  只接受这一次的价格 · 撤回
                 </button>
+              )}
+              {(result.repeated || result.alternative) && (
+                <fieldset className="chips" aria-label="这次更在意什么">
+                  {(['新增用途', '更新旧衣', '单纯喜欢'] as const).map((motive) => (
+                    <button
+                      type="button"
+                      key={motive}
+                      aria-pressed={purchase.motive === motive}
+                      onClick={() => patchPurchase({ motive })}
+                    >
+                      {motive}
+                    </button>
+                  ))}
+                </fieldset>
+              )}
+              <div className="fitting-note">
+                <h3>
+                  {purchase.concern ? '穿着自在最重要' : purchase.tested ? '试穿合身' : '试穿时，感受一下'}
+                </h3>
+                <p>
+                  {purchase.concern ??
+                    (purchase.tested ? '最重要的一点，你自己穿着觉得自在。' : result.feeling)}
+                </p>
+                {result.suggestion && !purchase.concern && !purchase.tested && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => patchPurchase({ referenceId: result.suggestion?.id })}
+                  >
+                    和我的「{result.suggestion.name}」比一比
+                  </button>
+                )}
+                <div className="row">
+                  <button
+                    type="button"
+                    className="link"
+                    aria-pressed={purchase.tested}
+                    onClick={() => setTested(!purchase.tested && !purchase.concern)}
+                  >
+                    {purchase.concern ? '重新试穿' : purchase.tested ? '还要再试' : '试过了，穿着舒服'}
+                  </button>
+                  {!purchase.tested && !purchase.concern && (
+                    <button
+                      type="button"
+                      className="link"
+                      aria-expanded={showConcerns}
+                      onClick={() => askConcern(!showConcerns)}
+                    >
+                      有点不舒服
+                    </button>
+                  )}
+                </div>
+                {showConcerns && !purchase.tested && !purchase.concern && (
+                  <div className="chips">
+                    {concerns[item.category].map((concern) => (
+                      <button
+                        key={concern}
+                        type="button"
+                        onClick={() => {
+                          patchPurchase({ concern, tested: false })
+                          askConcern(false)
+                        }}
+                      >
+                        {concern}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-              <MethodQuestion
-                key={item.id}
-                item={item}
-                setItem={(next) => patchPurchase({ item: next, compared: true })}
-              />
+              <MethodQuestion key={item.id} item={item} setItem={(next) => reviseProduct(next, true)} />
+              {result.repeated && result.repeated.id !== result.alternative?.id && (
+                <div>
+                  <h3>看起来像这件</h3>
+                  <ItemLine
+                    item={result.repeated}
+                    note={result.repeated.status}
+                    onClick={() => {
+                      if (result.repeated) open({ type: 'item', item: result.repeated, detail: true })
+                    }}
+                  />
+                </div>
+              )}
               {result.alternative && purchase.use && (
                 <div>
                   <h3>已有替代</h3>
@@ -280,6 +453,11 @@ export function Shopping() {
                       })
                     }
                   />
+                  {result.alternativeLook && (
+                    <small>
+                      试试这套旧衣　{result.alternativeLook.pieces.map((i) => i.name).join(' · ')}
+                    </small>
+                  )}
                 </div>
               )}
               {!!result.paired.length && (
@@ -320,6 +498,9 @@ export function Shopping() {
                       与 {ref.name} 比较 · {ref.fit.method} · {ref.evidence}
                     </small>
                   )}
+                  <button type="button" className="link" onClick={() => source.current?.pick('尺码表')}>
+                    给我一张尺码表
+                  </button>
                   {item.source.fitQuote && (
                     <small>
                       {item.source.fitKind} · 识别摘录　{item.source.fitQuote}
@@ -398,7 +579,7 @@ export function Shopping() {
                 </details>
               )}
               {purchase.compared && item.name && purchase.use && (
-                <button type="button" className="btn full" onClick={order}>
+                <button type="button" className="btn full" onClick={confirmOrder}>
                   已下单，加入待收货
                 </button>
               )}

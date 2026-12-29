@@ -129,6 +129,7 @@ export function ItemFields({
         <Text label="品牌" value={item.brand} onChange={(brand) => set({ brand })} />
         <NumberField
           label={shopping ? '价格 ¥' : '购入价 ¥'}
+          id={shopping ? 'purchase-price' : undefined}
           value={item.price}
           onChange={(price) => set({ price })}
         />

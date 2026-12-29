@@ -1,6 +1,7 @@
 import { ArrowUp, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { productShare, splitGarments } from '../domain/listing'
+import { shoppingConditions } from '../domain/purchase-intent'
 import type { Purchase } from '../domain/schema'
 import { request } from '../services/api'
 import { visionSchema, type VisionItem } from '../services/vision'
@@ -35,21 +36,7 @@ export function QuickEntry({
       explain('我还没看清是哪件。试试说「米白衬衫」，或者发一张照片。')
       return
     }
-    const amount = description.match(
-      /预算(?:是|为|在|上限|不超过)?\s*[¥￥]?\s*(\d{1,7}(?:\.\d{1,2})?)(?!\d)/,
-    )
-    const scene = candidates[0].scenes?.[0]
-    apply(
-      candidates,
-      shopping
-        ? {
-            ...(scene ? { use: scene } : {}),
-            ...(amount ? { budget: Number(amount[1]) } : {}),
-            ...(/久走|走路多|走一整天/.test(description) ? { walk: true } : {}),
-            ...(/要防雨|下雨天|雨天/.test(description) ? { rain: true } : {}),
-          }
-        : {},
-    )
+    apply(candidates, shopping ? shoppingConditions(description) : {})
     set('')
     explain('')
   }

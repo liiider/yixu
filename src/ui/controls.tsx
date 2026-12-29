@@ -100,7 +100,8 @@ export function Field({
   children: ReactElement<{ id?: string }>
   tip?: string
 }) {
-  const id = useId()
+  const fallback = useId()
+  const id = children.props.id ?? fallback
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -149,6 +150,7 @@ export function Text({
   )
 }
 export function NumberField({
+  id,
   label,
   value,
   onChange,
@@ -161,6 +163,7 @@ export function NumberField({
   label: string
   value?: number
   onChange: (n: number | undefined) => void
+  id?: string
   min?: number
   max?: number
   step?: string | number
@@ -171,6 +174,7 @@ export function NumberField({
     <Field label={label}>
       <input
         type="number"
+        id={id}
         inputMode="decimal"
         step={step}
         min={min}

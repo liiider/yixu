@@ -217,7 +217,16 @@ export function useController() {
       return {
         current: {
           ...old.current,
-          purchase: { ...prior, compared: patch.item ? false : prior.compared, ...patch },
+          purchase: {
+            ...prior,
+            ...(patch.item
+              ? { compared: false, acceptedPrice: undefined, concern: undefined, tested: false }
+              : {}),
+            ...((patch.use && prior.use !== patch.use) || 'budget' in patch
+              ? { acceptedPrice: undefined }
+              : {}),
+            ...patch,
+          },
         },
       }
     })

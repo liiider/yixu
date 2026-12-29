@@ -1,5 +1,5 @@
 import { Camera, Link2, ArrowUpRight } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useImperativeHandle, type Ref } from 'react'
 import { categories, type SourceKind, type Item, type Purchase } from '../domain/schema'
 import { itemFromReading } from '../domain/intake'
 import { catalog, newItem } from '../domain/defaults'
@@ -12,7 +12,9 @@ import { Garment } from './art'
 import type { ItemProps } from './Fields'
 import { SourceDetails } from './SourceDetails'
 
+export type Supplement = { pick: (purpose: '水洗标' | '商品截图' | '尺码表') => void }
 type Props = ItemProps & {
+  ref?: Ref<Supplement>
   shopping?: boolean
   official?: boolean
   onProof?: (kind: SourceKind, note: string) => void
@@ -23,6 +25,7 @@ type Props = ItemProps & {
 }
 
 export function InputSources({
+  ref,
   item,
   setItem,
   shopping = false,
@@ -170,6 +173,15 @@ export function InputSources({
     reset()
     setMode(next === mode ? undefined : next)
   }
+  useImperativeHandle(ref, () => ({
+    pick: (purpose) => {
+      if (busy) return
+      reset()
+      setMode('照片')
+      photo.current?.pick(purpose)
+      group.current?.scrollIntoView({ block: 'center' })
+    },
+  }))
   return (
     <div className="stack tight" ref={group}>
       <div className={`row entry-actions${first ? ' new-piece' : ''}`}>

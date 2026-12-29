@@ -1,5 +1,6 @@
 import { initialContext, preferences } from './defaults'
 import { checkLook, choose, inScene, rank } from './outfit'
+import { duplicates } from './wardrobe'
 import {
   measures,
   measureLabels,
@@ -55,6 +56,13 @@ export const checks: Record<Category, string> = {
   下装: '像平时吃饭那样坐一会儿。腰头不顶、起身也不用一直整理，才穿得自在。',
   连体装: '迈个大步，再坐下来系鞋带。看看腰间能不能跟着你动，下摆还在不在喜欢的位置。',
   鞋履: '穿上平时的袜子，多走几步再转个弯。脚趾有地方动，后跟也跟脚，才适合陪你走远。',
+}
+export const concerns: Record<Category, readonly string[]> = {
+  上装: ['肩背有点紧', '抬手下摆往上跑', '贴身有点扎'],
+  外套: ['肩背有点紧', '扣好会勒', '袖口碍事'],
+  下装: ['坐下腰头勒', '迈步不自在', '裤脚拖地'],
+  连体装: ['坐下腰头勒', '迈步不自在', '抬手会牵扯'],
+  鞋履: ['脚趾发挤', '后跟磨脚', '走路不跟脚'],
 }
 // These margins decide what is worth mentioning, never whether a size fits.
 const noticeAt: Record<Measure, number> = {
@@ -181,7 +189,12 @@ export function gap(data: Data, category: Category, ctx: Context, complete: bool
 export function analyze(data: Data, request: Purchase) {
   const { item, use, walk, rain, motive, tested } = request
   const pref = preferences(data, use || '通勤')
-  const ctx = { ...initialContext(data), scene: use || ('通勤' as const), walk: walk || pref.walk, rain }
+  const ctx = {
+    ...initialContext(data),
+    scene: use || ('通勤' as const),
+    walk: walk || pref.walk || use === '步行',
+    rain,
+  }
   const budget = request.budget ?? pref.budget
   const ref = data.items.find(
     (i) =>
@@ -191,6 +204,19 @@ export function analyze(data: Data, request: Purchase) {
       (request.referenceId ? i.id === request.referenceId : i.reference),
   )
   const fit = compareFit(item, ref)
+  const repeated = duplicates(data, item)
+    .filter((i) => i.status !== '已退货')
+    .sort((a, b) => Number(b.status === '待收货') - Number(a.status === '待收货'))[0]
+  const suggestion = !ref
+    ? data.items
+        .filter(
+          (i) =>
+            i.id !== item.id && i.category === item.category && i.status === '可穿' && similarRole(item, i),
+        )
+        .map((i) => ({ item: i, count: Object.keys(compareFit(item, i).diff).length }))
+        .filter((v) => v.count > 0)
+        .sort((a, b) => b.count - a.count)[0]?.item
+    : undefined
   const substitutes = data.items
     .filter(
       (i) =>
@@ -202,6 +228,11 @@ export function analyze(data: Data, request: Purchase) {
     )
     .sort((a, b) => rank(b, data, ctx) - rank(a, data, ctx))
   const alternative = substitutes.find((i) => enough(i, ctx))
+  const existing = alternative ? choose(data, ctx, { keep: [alternative], realOnly: true }) : undefined
+  const alternativeLook =
+    existing?.pieces.some((i) => i.id === alternative?.id) && checkLook(data, ctx, existing).ready
+      ? existing
+      : undefined
   const proposed = { ...data, items: [...data.items.filter((i) => i.id !== item.id), item] }
   const look = choose(proposed, ctx, { keep: [item], realOnly: true })
   const possible = look.pieces.some((i) => i.id === item.id) && checkLook(proposed, ctx, look).ready
@@ -217,26 +248,40 @@ export function analyze(data: Data, request: Purchase) {
   const over = item.price !== undefined && budget !== undefined && item.price > budget
   const unverifiedRain = rain && item.category === '外套' && !item.rain
   const unverifiedWalk = ctx.walk && item.category === '鞋履' && !item.walk
+  const unknownCare = pref.easyCare && !conflict && !/机洗/.test(item.care)
+  const priceOk =
+    item.price !== undefined && (budget !== undefined ? !over : request.acceptedPrice === item.price)
+  const repeatWarning = !!repeated && (repeated.status === '待收货' || motive === '新增用途')
+  if (request.concern)
+    notes.push(`「${request.concern}」就先放一放吧。换个版型再试，不用勉强自己去适应它。`)
   if (over) notes.push('它超出了你想花的钱。等价格也让你觉得轻松的时候，再决定要不要带它回家。')
+  if (repeatWarning)
+    notes.push(
+      repeated.status === '可穿'
+        ? `衣橱里有一件很像的「${repeated.name}」，可以先穿它出门试试。`
+        : `「${repeated.name}」还在${repeated.status}。看着像这件，先核对一下，别买重了。`,
+    )
   if (conflict) notes.push('你喜欢穿完就能丢进洗衣机的衣服。这件要多花心思打理，想想忙起来还愿不愿意穿它。')
   if (unverifiedRain) notes.push('想穿它在雨里走一段，先看看标签有没有写明防雨。')
   if (unverifiedWalk) notes.push('要走一整天，先穿它在店里多绕一圈，脚跟磨不磨比站着看更要紧。')
-  if (alternative)
+  if (unknownCare) notes.push('你平时更喜欢机洗。看看水洗标，忙完一天也能轻松打理才好。')
+  if (alternative && !repeatWarning)
     notes.push(
       motive === '新增用途'
         ? `${ctx.scene}时，衣橱里的「${alternative.name}」也能穿。先用它搭一次，看看这件新衣还让不让你心动。`
         : `把它和「${alternative.name}」放在一起想一想。${motive === '更新旧衣' ? '旧衣让你不满意的地方，这件穿着好些吗？' : '明天出门，你更想穿哪件？'}`,
     )
-  else if (substitutes.length)
+  else if (substitutes.length && !repeatWarning)
     notes.push(`先试试你已有的「${substitutes[0].name}」，看看这次出门还缺什么。`)
   if (!use || !item.name.trim()) {
     verdict = '信息不足'
     notes.splice(0, notes.length, !item.name.trim() ? '给我看看让你心动的那件。' : '最想在哪个场合穿这件？')
-  } else if (over || conflict || (alternative && motive === '新增用途')) verdict = '建议暂缓'
+  } else if (request.concern || repeatWarning || over || conflict || (alternative && motive === '新增用途'))
+    verdict = '建议暂缓'
+  else if (unknownCare || unverifiedRain) verdict = '信息不足'
   else if (
     tested &&
-    item.price !== undefined &&
-    budget !== undefined &&
+    priceOk &&
     possible &&
     paired.length &&
     !unverifiedRain &&
@@ -244,17 +289,42 @@ export function analyze(data: Data, request: Purchase) {
     inScene(item, ctx.scene)
   ) {
     verdict = '值得考虑'
-    notes.unshift(`你试过觉得舒服，价格也在预算内。下次${ctx.scene}，就能和「${paired[0].name}」一起穿。`)
+    notes.unshift(
+      `你试过觉得舒服，${budget !== undefined ? '价格也在预算内' : '这个价格你也能接受'}。下次${ctx.scene}，就能和「${paired[0].name}」一起穿。`,
+    )
   } else if (!notes.length) {
     if (possible && paired.length)
       notes.push(`想象一下，下次${ctx.scene}穿它配「${paired[0].name}」。这套今天就能试一试。`)
     else if (!paired.length) notes.push('想想家里有没有一件，明天就愿意拿出来和它一起穿。')
     else notes.push(`可以先配「${paired[0].name}」试试。要穿去${ctx.scene}，再看看手边能不能凑成一身。`)
-    if (tested && (item.price === undefined || budget === undefined))
-      notes.push('试过觉得舒服，再想想这个价格，买完会不会有压力。')
   }
+  const next =
+    verdict === '值得考虑' || verdict === '建议暂缓' || !item.name.trim()
+      ? undefined
+      : !use
+        ? '场合'
+        : unverifiedRain
+          ? '防雨'
+          : unverifiedWalk
+            ? '久走'
+            : unknownCare
+              ? '护理'
+              : !tested
+                ? '试穿'
+                : item.price === undefined
+                  ? '价格'
+                  : !priceOk
+                    ? '预算'
+                    : !possible
+                      ? '搭配'
+                      : undefined
+  if (tested && (next === '价格' || next === '预算')) verdict = '信息不足'
   return {
     verdict,
+    next,
+    repeated,
+    suggestion,
+    alternativeLook,
     notes: notes.slice(0, 2),
     fit,
     ref,

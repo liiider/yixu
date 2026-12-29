@@ -2,6 +2,7 @@ import { available, change, choose, rank, reconcile, signature, toggleLock } fro
 import { lastingRequest, revisePreferences, temporaryWish } from './personalization'
 import { colorMatch } from './styling'
 import { analyze, gap } from './shopping'
+import { shoppingConditions } from './purchase-intent'
 import { plan } from './travel'
 import type { Category, Context, Data, Look, Page, Purchase, Scene, Trip } from './schema'
 
@@ -99,17 +100,25 @@ export function command(input: string, state: AssistantContext): ChangeSet {
     }
   }
   if (page === '买不买' && purchase) {
-    const amount = text.match(/预算(?:是|为|在)?(\d{1,7})/)
+    const conditions = shoppingConditions(text)
+    const use = conditions.use ?? scene ?? (purchase.use || ctx.scene)
     const next = {
       ...purchase,
-      use: scene ?? (purchase.use || ctx.scene),
-      walk: walk || purchase.walk,
-      rain: rain || purchase.rain,
-      budget: amount ? Number(amount[1]) : purchase.budget,
+      ...conditions,
+      use,
+      acceptedPrice:
+        conditions.budget !== undefined || use !== purchase.use ? undefined : purchase.acceptedPrice,
+      walk: /不(?:需要|用|必).*?(?:久走|步行)/.test(text)
+        ? false
+        : walk || conditions.walk || purchase.walk,
+      rain: /不(?:需要|用|必).*?防雨/.test(text) ? false : rain || conditions.rain || purchase.rain,
     }
     const result = analyze(data, next)
     if (next.item.name && fitQuestion(text)) {
-      return { message: result.feeling, ...(scene || walk || rain || amount ? { purchase: next } : {}) }
+      return {
+        message: result.feeling,
+        ...(scene || walk || rain || Object.keys(conditions).length ? { purchase: next } : {}),
+      }
     }
     return {
       message: `${result.verdict}。${result.notes[0] ?? ''}${result.verdict === '建议先试' && !next.tested ? result.feeling : ''}`,

@@ -253,6 +253,8 @@ export interface Purchase {
   rain: boolean
   motive: '新增用途' | '更新旧衣' | '单纯喜欢'
   tested: boolean
+  acceptedPrice?: number
+  concern?: string
   compared?: boolean
   referenceId?: string
   proofs: { kind: SourceKind; detail: string }[]
