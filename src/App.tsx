@@ -1,9 +1,10 @@
 import { BriefcaseBusiness, NotebookText, Shirt, ShoppingBag, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { initialData, localDate } from './domain/defaults'
+import { localDate } from './domain/defaults'
 import { pages } from './domain/schema'
 import { Provider, useController, useStore } from './state'
 import { Account } from './ui/Account'
+import { SyncSheet } from './ui/Sync'
 import { Chat } from './ui/Chat'
 import { Sheet } from './ui/controls'
 import { Inspiration, StylePicker } from './ui/Inspiration'
@@ -24,8 +25,53 @@ const tabs = {
 }
 const sections = { 今日: Today, 衣橱: Wardrobe, 买不买: Shopping, 旅行: Travel, 我的: ProfilePage }
 
+function ResetSheet() {
+  const { device, cloud, close } = useStore()
+  const [busy, wait] = useState(false)
+  const [error, fail] = useState('')
+  async function clear() {
+    wait(true)
+    try {
+      await device.clear()
+    } catch {
+      fail('暂时无法清除本机资料，请确认网络连接并重试。')
+      wait(false)
+    }
+  }
+  return (
+    <Sheet
+      title="清除本机资料"
+      onDismiss={() => {
+        if (!busy) close()
+      }}
+      footer={
+        <>
+          <button className="btn" type="button" disabled={busy} onClick={close}>
+            取消
+          </button>
+          <button className="btn danger" type="button" disabled={busy} onClick={clear}>
+            清除本机资料
+          </button>
+        </>
+      }
+    >
+      <p>
+        确认清除此浏览器内所有本机衣橱、照片、个人档案和行程？未同步的修改无法恢复，云端衣橱和备份不受影响。
+      </p>
+      {cloud.owner && cloud.phase !== 'saved' && (
+        <p className="note">衣橱还没完成同步，建议先在「我的」中同步。</p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </Sheet>
+  )
+}
+
 function Overlay() {
-  const { panel, close, replace } = useStore()
+  const { panel, close, cloud } = useStore()
   if (!panel) return null
   switch (panel.type) {
     case 'chat':
@@ -47,25 +93,9 @@ function Overlay() {
     case 'inspiration':
       return <Inspiration brand={panel.brand} />
     case 'account':
-      return <Account />
+      return panel.cloud || cloud.owner ? <SyncSheet /> : <Account />
     case 'reset':
-      return (
-        <Sheet
-          title="清除本机资料"
-          footer={
-            <>
-              <button className="btn" type="button" onClick={close}>
-                取消
-              </button>
-              <button className="btn danger" type="button" onClick={() => replace(initialData())}>
-                清除本机资料
-              </button>
-            </>
-          }
-        >
-          <p>确认清除当前浏览器内的衣物、图片、个人资料与行程？此操作无法撤销。跨设备备份需另外删除。</p>
-        </Sheet>
-      )
+      return <ResetSheet />
     case 'confirm':
       return (
         <Sheet

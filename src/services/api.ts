@@ -60,6 +60,14 @@ export async function disconnectAI(next: 'off' | 'site' = 'off') {
   if (pending) await pending
 }
 
+export class ResponseError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export async function request<T>(
   path: string,
   schema: z.ZodType<T>,
@@ -97,7 +105,8 @@ export async function request<T>(
     throw new Error('服务响应不完整，请稍后重试。')
   })
   if (!res.ok)
-    throw new Error(
+    throw new ResponseError(
+      res.status,
       z.object({ error: z.string().max(200) }).safeParse(json).data?.error ?? '服务暂不可用。',
     )
   const result = schema.safeParse(json)
@@ -118,6 +127,7 @@ export const capabilities = z.object({
   assistant: z.boolean(),
   render: z.boolean(),
   sync: z.boolean(),
+  cloud: z.boolean().optional(),
   brand: z.boolean(),
   provider: z.string(),
 })

@@ -12,7 +12,8 @@ import { initialContext, initialData, localDate, newPurchase, newTrip } from './
 import { choose, reconcile } from './domain/outfit'
 import type { Context, Data, Item, Look, Page, Purchase, Trip } from './domain/schema'
 import { onTrip, tripContext } from './domain/travel'
-import { readLocal, writeLocal } from './services/persistence'
+import { ClosetDevice } from './services/device'
+import { StaleDevice } from './services/persistence'
 import { startDraft, clearDraft, readDraft } from './services/draft'
 import { getWeather } from './services/weather'
 
@@ -27,7 +28,8 @@ export type Panel =
       remaining?: Item[]
     }
   | { type: 'inspiration'; brand?: boolean }
-  | { type: 'weather' | 'chat' | 'style' | 'account' | 'gap' | 'basics' | 'reset' | 'overview' }
+  | { type: 'account'; cloud?: boolean }
+  | { type: 'weather' | 'chat' | 'style' | 'gap' | 'basics' | 'reset' | 'overview' }
   | { type: 'confirm'; title: string; body: string; action: string; confirm: () => void }
 export interface Session {
   data: Data
@@ -80,6 +82,39 @@ export function useController() {
   const saved = useRef<Data | undefined>(undefined)
   const initial = useRef(view.current.data)
   const [loadAttempt, retryLoad] = useState(0)
+  const [device] = useState(
+    () =>
+      new ClosetDevice((data, reason) => {
+        saved.current = data
+        setSaving(false)
+        if (reason === 'switch') {
+          pendingEntry.current = undefined
+          clearDraft()
+          setDraft(undefined)
+          setView({ current: createSession(data) })
+          setMessages([])
+          setRevision((n) => n + 1)
+          setPage('今日')
+          setPanel(undefined)
+          setWarning('')
+          setPersistent(true)
+        } else {
+          setView((old) => ({ current: transition(old.current, { data }) }))
+          setPanel((old) => {
+            if (old?.type !== 'item') return old
+            const item = data.items.find((entry) => entry.id === old.item.id)
+            return item ? { ...old, item } : undefined
+          })
+        }
+        setToast(undefined)
+        setModel(false)
+      }),
+  )
+  const [cloud, setCloud] = useState(device.status)
+  useEffect(() => {
+    if (!ready || !persistent) return
+    return device.start(() => setCloud(device.status))
+  }, [ready, persistent, device])
   const { current: s } = view
   const weather = s.data.weather
   useEffect(() => {
@@ -138,7 +173,8 @@ export function useController() {
   }, [ready, weather, s.ctx.restricted, s.ctx.date])
   useEffect(() => {
     let active = true
-    readLocal()
+    device
+      .load(initial.current)
       .then((data) => {
         if (!active) return
         if (data) {
@@ -167,26 +203,33 @@ export function useController() {
     return () => {
       active = false
     }
-  }, [loadAttempt])
-  const persist = useCallback((data: Data) => {
-    saved.current = data
-    setSaving(true)
-    writeLocal(data)
-      .then(() => {
-        if (pendingEntry.current && data.items.includes(pendingEntry.current)) {
-          pendingEntry.current = undefined
-          clearDraft()
-          setDraft(undefined)
-        }
-        if (saved.current === data) setWarning('')
-      })
-      .catch(() => {
-        if (saved.current === data) setWarning('本次修改还没存好，请检查浏览器存储空间。')
-      })
-      .finally(() => {
-        if (saved.current === data) setSaving(false)
-      })
-  }, [])
+  }, [loadAttempt, device])
+  const persist = useCallback(
+    (data: Data) => {
+      saved.current = data
+      setSaving(true)
+      device
+        .save(data)
+        .then(() => {
+          if (pendingEntry.current && data.items.includes(pendingEntry.current)) {
+            pendingEntry.current = undefined
+            clearDraft()
+            setDraft(undefined)
+          }
+          if (saved.current === data) setWarning('')
+        })
+        .catch((error: unknown) => {
+          if (saved.current === data)
+            setWarning(
+              error instanceof StaleDevice ? error.message : '本次修改还没存好，请检查浏览器存储空间。',
+            )
+        })
+        .finally(() => {
+          if (saved.current === data) setSaving(false)
+        })
+    },
+    [device],
+  )
   useLayoutEffect(() => {
     if (!ready || !persistent || saved.current === s.data) return
     persist(s.data)
@@ -320,6 +363,8 @@ export function useController() {
   }
   return {
     ...s,
+    cloud,
+    device,
     page,
     panel,
     ready,

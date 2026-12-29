@@ -1,5 +1,7 @@
 import { type IDBPDatabase, openDB } from 'idb'
+import { z } from 'zod'
 import { dataSchema, type Data } from '../domain/schema'
+import { ownerSchema, snapshotSchema } from '../domain/cloud'
 
 let stored: { factory: IDBFactory; connection: Promise<IDBPDatabase> } | undefined
 
@@ -27,20 +29,71 @@ function db() {
   return connection
 }
 
-export async function readLocal(): Promise<Data | undefined> {
+const linkSchema = z.strictObject({
+  owner: ownerSchema,
+  guest: dataSchema.refine((data) => data.items.length === 0).optional(),
+  base: snapshotSchema.optional(),
+  synced: z.number().optional(),
+  dirty: z.boolean().optional(),
+})
+export type Link = z.infer<typeof linkSchema>
+export interface LocalState {
+  stamp?: string
+  link?: Link
+}
+const archiveSchema = z.strictObject({ data: dataSchema, link: linkSchema })
+export type Archive = z.infer<typeof archiveSchema>
+export async function archived(id: string): Promise<Archive | undefined> {
+  const result = await (await db()).get('user', `away/${id}`)
+  if (result === undefined) return
+  const entry = archiveSchema.parse(result)
+  if (entry.link.owner.id !== id) throw new Error('本机账号记录不匹配。')
+  return entry
+}
+
+export async function readLocal(observe?: (state: LocalState) => void): Promise<Data | undefined> {
   const connection = await db()
-  const saved: unknown = await connection.get('user', 'data')
+  const tx = connection.transaction('user', 'readonly')
+  const [saved, link, stamp] = await Promise.all([
+    tx.store.get('data'),
+    tx.store.get('sync'),
+    tx.store.get('stamp'),
+    tx.done,
+  ])
+  const state = { link: linkSchema.optional().parse(link), stamp: z.uuid().optional().parse(stamp) }
+  if (state.link && saved === undefined) throw new Error('本机衣橱暂时无法读取。')
+  observe?.(state)
   if (saved === undefined) return undefined
   return dataSchema.parse(saved)
 }
 
-export async function writeLocal(data: Data) {
-  const checked = dataSchema.parse(data)
+export class StaleDevice extends Error {}
+export interface Change extends LocalState {
+  next: string
+  archive?: Archive
+  resume?: string
+  clear?: boolean
+  metadataOnly?: boolean
+}
+export async function writeLocal(data: Data, change?: Change) {
+  const checked = change?.metadataOnly ? undefined : dataSchema.parse(data)
   const connection = await db()
-  // Read/write transactions on this store already execute in creation order.
-  // Start the commit without waiting for another event loop turn before a reload.
+  // The old data key stays readable. Data, owner, and the last acknowledged
+  // snapshot move together. A stale tab cannot save into another account.
   const tx = connection.transaction('user', 'readwrite', { durability: 'strict' })
-  const writing = tx.store.put(checked, 'data')
+  if (change && (await tx.store.get('stamp')) !== change.stamp) {
+    await tx.done
+    throw new StaleDevice('其他标签页刚更新了资料，请重新载入后再操作。')
+  }
+  const writes: Promise<unknown>[] = []
+  if (change?.clear) writes.push(tx.store.clear())
+  if (change?.archive) writes.push(tx.store.put(change.archive, `away/${change.archive.link.owner.id}`))
+  if (change?.resume) writes.push(tx.store.delete(`away/${change.resume}`))
+  if (change) {
+    writes.push(change.link ? tx.store.put(change.link, 'sync') : tx.store.delete('sync'))
+    writes.push(tx.store.put(change.next, 'stamp'))
+  }
+  if (checked) writes.push(tx.store.put(checked, 'data'))
   tx.commit?.()
-  await Promise.all([writing, tx.done])
+  await Promise.all([...writes, tx.done])
 }

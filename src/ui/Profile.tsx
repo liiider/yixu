@@ -7,6 +7,8 @@ import { categories, cuts, scenes, styles, type Preferences, type Profile } from
 import { useStore } from '../state'
 import { ItemLine, LookPhoto } from './art'
 import { AIEntry } from './AISettings'
+import { SyncEntry } from './Sync'
+import { useSiteCapabilities } from '../services/api'
 import { Check, Choice, NumberField, PageHead, Tags, Text } from './controls'
 
 const fields = {
@@ -20,7 +22,9 @@ const fields = {
   foot: '脚长',
 }
 export function ProfilePage() {
-  const { data, open, update } = useStore()
+  const { data, open, update, cloud } = useStore()
+  const site = useSiteCapabilities()
+  const available = !!(cloud.owner || site?.cloud)
   const p = data.profile
   const [scene, change] = useState<keyof Profile['preferences']>('通勤')
   const pref = preferences(data, scene, true)
@@ -54,9 +58,13 @@ export function ProfilePage() {
   return (
     <main className="page">
       <PageHead kicker="04 / Profile" title="我的">
-        <button className="btn" type="button" onClick={() => open({ type: 'account' })}>
-          跨设备资料
-        </button>
+        {available ? (
+          <SyncEntry />
+        ) : (
+          <button className="btn" type="button" onClick={() => open({ type: 'account' })}>
+            跨设备资料
+          </button>
+        )}
       </PageHead>
       <div className="columns">
         <div className="stack profile-blocks">
@@ -226,10 +234,17 @@ export function ProfilePage() {
                 {!p.personalized && '个性化已关闭，学习已暂停。'}
               </small>
               <p className="muted">
-                衣物和身体资料保存在此浏览器。图片识别和跨设备备份由你主动发起。城市天气仅在你选择后自动更新，可在顶栏关闭。网络图册和已指定的官网上身图会在浏览时复核，外部图片从原站加载。可以编辑或移除任意本地资料。
+                {available
+                  ? '衣橱先存在此浏览器。登录后，单品和保留的照片会自动同步，身体档案和行程仅存本机。'
+                  : '衣物和身体资料保存在此浏览器。跨设备备份由你主动发起。'}
+                在线识别由你确认。城市天气仅在你选择后自动更新，可在顶栏关闭。网络图册和已指定的官网上身图会在浏览时复核，外部图片从原站加载。
               </p>
-              <button type="button" className="btn" onClick={() => open({ type: 'account' })}>
-                跨设备保存或删除备份
+              <button
+                type="button"
+                className="btn"
+                onClick={() => open({ type: 'account', cloud: available })}
+              >
+                {available ? '管理跨设备同步' : '跨设备保存或删除备份'}
               </button>
               <button type="button" className="link" onClick={() => open({ type: 'reset' })}>
                 清除本机全部资料

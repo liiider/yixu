@@ -11,9 +11,10 @@ import { InputSources } from './InputSources'
 import { BatchReview } from './BatchReview'
 import { attachPhoto, type Candidate, type BatchPiece } from '../services/photo-reading'
 import { GarmentAdjust } from './GarmentAdjust'
+import { SyncEntry } from './Sync'
 
 export function Wardrobe() {
-  const { data, open, draft, forgetDraft } = useStore()
+  const { data, open, draft, forgetDraft, cloud } = useStore()
   const [category, filter] = useState('全部')
   const [status, show] = useState('全部状态')
   const [text, search] = useState('')
@@ -36,6 +37,7 @@ export function Wardrobe() {
           添加单品
         </button>
       </PageHead>
+      {cloud.owner && <SyncEntry compact />}
       {draft && (
         <section className="inset split resume-entry" aria-label="今天暂存的文字">
           <button type="button" className="link" onClick={() => open({ type: 'edit', item: draft })}>

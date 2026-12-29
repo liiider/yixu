@@ -582,6 +582,40 @@
 .feed-row span {
   flex: 1;
 }
+.cloud-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.wardrobe .cloud-link {
+  padding-block: 10px;
+  min-height: 44px;
+  font-size: 13px;
+}
+.cloud-sheet .field input {
+  font-size: 16px;
+}
+.cloud-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 6px 2px;
+}
+.cloud-thumbs img {
+  object-fit: contain;
+  border-radius: 4px;
+  width: clamp(46px, 15vw, 66px);
+  aspect-ratio: 1;
+  background: var(--fog);
+}
+.cloud-thumbs small {
+  padding-inline-start: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.cloud-sheet .muted {
+  overflow-wrap: anywhere;
+}
 .ai-entry {
   text-align: left;
   border-block: 1px solid var(--line);

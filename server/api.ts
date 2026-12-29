@@ -6,8 +6,12 @@ import { ServiceError } from './remote.ts'
 import { getLibrary, getProduct } from './sources.ts'
 import { isAIAction, defaultAI } from '../src/services/ai-options.ts'
 import { changeSession, officialBase, personalRequest } from './personal-ai.ts'
+import { openStore, type StorageConfig } from './cloud-store.ts'
+import { authenticate } from './identity.ts'
+import { cloud } from './cloud.ts'
 
 export interface Settings {
+  cloud?: StorageConfig
   sync?: boolean
   database?: string
   origin?: string
@@ -18,6 +22,12 @@ export function settings(env: NodeJS.ProcessEnv): Settings {
   const custom = env.YIXU_AI_BASE_URL?.trim()
   const openAI = !custom && env.OPENAI_API_KEY?.trim()
   return {
+    cloud:
+      env.VERCEL_ENV === 'production' && env.BLOB_STORE_ID?.trim()
+        ? { blob: true }
+        : !env.VERCEL_ENV && env.YIXU_CLOUD === '1'
+          ? { database: '.local/closets.sqlite' }
+          : undefined,
     sync: env.YIXU_SYNC === '1',
     database: '.local/yixu.sqlite',
     origin: env.YIXU_PUBLIC_ORIGIN,
@@ -61,6 +71,7 @@ async function body(req: IncomingMessage, limit: number) {
 export function createApi(config: Settings) {
   const provider = createProvider(config.ai ?? {})
   let database: Promise<ReturnType<typeof vault>> | undefined
+  let storage: ReturnType<typeof openStore> | undefined
   const traffic = new Map<string, { count: number; until: number }>()
   const canonical = config.origin ? new URL(config.origin) : null
   if (canonical && canonical.protocol !== 'https:') throw new Error('公开访问请配置 HTTPS 站点来源。')
@@ -88,9 +99,11 @@ export function createApi(config: Settings) {
     if (traffic.size > 2048) for (const [key, value] of traffic) if (value.until <= now) traffic.delete(key)
     const group = isAIAction(path)
       ? 'model'
-      : path === 'backup' || path === 'ai-session'
-        ? 'account'
-        : 'catalog'
+      : path === 'cloud'
+        ? 'cloud'
+        : path === 'identity' || path === 'backup' || path === 'ai-session'
+          ? 'account'
+          : 'catalog'
     const forwarded = config.vercel
       ? String(req.headers['x-vercel-forwarded-for'] ?? req.headers['x-forwarded-for'] ?? '')
           .split(',')[0]
@@ -100,7 +113,8 @@ export function createApi(config: Settings) {
     const entry = traffic.get(identifier)
     const rate = entry && entry.until > now ? entry : { count: 0, until: now + 60000 }
     rate.count++
-    if (traffic.size > 4096 || rate.count > (group === 'catalog' ? 90 : group === 'account' ? 12 : 10))
+    const limits = { catalog: 90, account: 12, model: 10, cloud: 240 }
+    if (traffic.size > 4096 || rate.count > limits[group])
       throw new ServiceError(429, '访问频繁，请稍后再试。')
     traffic.set(identifier, rate)
     return valid
@@ -116,13 +130,24 @@ export function createApi(config: Settings) {
           send(res, 200, {
             ...provider.capabilities,
             sync: !!config.sync,
+            cloud: !!config.cloud,
             brand: !!process.env.YIXU_LOOKBOOK_URL,
           })
         else send(res, 200, await getLibrary(url.searchParams.get('refresh') === '1'))
         return
       }
       if (req.method !== 'POST') throw new ServiceError(405, '请求方式不支持。')
-      if (path === 'ai-session') {
+      if (path === 'identity' || path === 'cloud') {
+        if (!config.cloud) throw new ServiceError(503, '当前站点未开启衣橱同步。')
+        const input = await body(req, path === 'identity' ? 2048 : 4000000)
+        storage ??= openStore(config.cloud)
+        const store = await storage
+        const result =
+          path === 'identity'
+            ? await authenticate(store, origin, res, input)
+            : await cloud(store, origin, req, res, input)
+        send(res, 200, result)
+      } else if (path === 'ai-session') {
         send(res, 200, await changeSession(req, res, origin, await body(req, 22000)))
       } else if (path === 'product') {
         const payload = z
@@ -156,6 +181,7 @@ export function createApi(config: Settings) {
     handle,
     close: async () => {
       if (database) (await database).close()
+      if (storage) (await storage).close()
     },
   }
 }

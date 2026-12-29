@@ -38,14 +38,14 @@ export function SourceLine({ item }: { item: Item }) {
       {!!s.proofs?.length && <small>补充依据 · {s.proofs.join('、')}</small>}
       {item.photo && s.photoKind && (
         <small>
-          本机图片 · {s.photoKind} · {s.photoAt?.slice(0, 10)}
+          单品图片 · {s.photoKind} · {s.photoAt?.slice(0, 10)}
         </small>
       )}
     </div>
   )
 }
 export function ItemSheet({ item, detail = false }: { item: Item; detail?: boolean }) {
-  const { data, ctx, look, open, close, update, start, page, notify } = useStore()
+  const { data, ctx, look, open, close, update, start, page, notify, cloud } = useStore()
   const [info, show] = useState(detail)
   const held = look.locks.includes(item.id)
   const sample = isSample(item)
@@ -81,7 +81,9 @@ export function ItemSheet({ item, detail = false }: { item: Item; detail?: boole
     open({
       type: 'confirm',
       title: '移除单品',
-      body: `将从衣橱和行李中移除「${item.name}」及其本机图片。`,
+      body: cloud.owner
+        ? `将从衣橱和行李中移除「${item.name}」。这件单品及其照片也会从云端和其他设备的衣橱移除。`
+        : `将从衣橱和行李中移除「${item.name}」及其本机图片。`,
       action: '确认移除',
       confirm: () => update({ data: removeItem(data, item.id) }, '已移除单品'),
     })

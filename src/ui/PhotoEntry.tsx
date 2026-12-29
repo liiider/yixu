@@ -15,6 +15,7 @@ import {
 import { Check, Choice } from './controls'
 import type { ItemProps } from './Fields'
 import { AIEntry } from './AISettings'
+import { useStore } from '../state'
 const PhotoCrop = lazy(() => import('./PhotoCrop').then(({ PhotoCrop }) => ({ default: PhotoCrop })))
 
 type Frame = Photo & { hint?: string; id: string }
@@ -50,6 +51,7 @@ export function PhotoEntry({
   offer,
   onProof,
 }: Props) {
+  const syncing = !!useStore().cloud.owner
   const [kind, choose] = useState<Purpose>('自动判断')
   const [photos, setPhotos] = useState<Frame[]>([])
   const [crop, edit] = useState(false)
@@ -335,7 +337,7 @@ export function PhotoEntry({
               />
               {!first && (
                 <small>
-                  {single ? '确认后保存单品图。' : '先在本机预览。'}
+                  {single ? (syncing ? '入橱后同步单品图。' : '确认后保存单品图。') : '先在本机预览。'}
                   {canBatch && !isProof ? '最多 10 张，' : ''}每张 12 MB 以内，支持 JPG、PNG、WebP。
                 </small>
               )}
@@ -458,7 +460,12 @@ export function PhotoEntry({
                       在本机读截图
                     </button>
                     {!scanned && (
-                      <small>只在这里读商品文字，图片不上传。首次使用会加载约 9 MB 的识别文件。</small>
+                      <small>
+                        {syncing
+                          ? '识别在本机完成，入橱时只同步你保留的图片。'
+                          : '只在这里读商品文字，图片不上传。'}
+                        首次使用会加载约 9 MB 的识别文件。
+                      </small>
                     )}
                   </>
                 )}
@@ -473,8 +480,12 @@ export function PhotoEntry({
                       <Check
                         label={
                           saveImage === first.cutout
-                            ? '同意将这张图片的去背景图保存在本机（可能含人像）'
-                            : '同意将这张图片随单品保存在本机（可能含人像）'
+                            ? syncing
+                              ? '保存并同步去背景图（可能含人像）'
+                              : '同意将这张图片的去背景图保存在本机（可能含人像）'
+                            : syncing
+                              ? '随单品保存并同步这张图片（可能含人像）'
+                              : '同意将这张图片随单品保存在本机（可能含人像）'
                         }
                         checked={saved}
                         disabled={busy}

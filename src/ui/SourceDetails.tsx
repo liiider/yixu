@@ -3,6 +3,7 @@ import { useLibrary } from '../services/api'
 import { currentCatalog, matchCatalogPiece } from '../services/contracts'
 import type { ItemProps } from './Fields'
 import { SourceLine } from './Items'
+import { useStore } from '../state'
 
 export function SourceDetails({
   item,
@@ -15,6 +16,7 @@ export function SourceDetails({
   explain: (message: string) => void
   onRemovePhoto: () => void
 }) {
+  const { cloud } = useStore()
   const checkBrand = !!(
     brand &&
     item.source.sku &&
@@ -73,7 +75,7 @@ export function SourceDetails({
             })
           }}
         >
-          移除本机照片
+          {cloud.owner ? '移除照片并同步' : '移除本机照片'}
         </button>
       )}
       {item.source.imageUrl && (

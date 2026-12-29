@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, randomBytes, scrypt } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
+import { decrypt, encrypt, getKey } from './sealed.ts'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -18,26 +19,12 @@ const payload = z
   })
   .strict()
 const invalid = () => new ServiceError(401, '账号或口令无法验证。')
-function getKey(input: string, salt: Uint8Array) {
-  return new Promise<Buffer>((resolve, reject) => {
-    scrypt(input, salt, 32, { N: 65536, r: 8, p: 2, maxmem: 96 * 1024 * 1024 }, (err, key) =>
-      err ? reject(err) : resolve(key),
-    )
-  })
-}
 function seal(data: Data, user: string, key: Buffer) {
-  const iv = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', key, iv)
-  cipher.setAAD(Buffer.from(user))
-  const payload = Buffer.concat([cipher.update(JSON.stringify(data), 'utf8'), cipher.final()])
-  return Buffer.concat([iv, cipher.getAuthTag(), payload])
+  return encrypt(Buffer.from(JSON.stringify(data)), user, key)
 }
 function unseal(data: Uint8Array, user: string, key: Buffer) {
   try {
-    const decipher = createDecipheriv('aes-256-gcm', key, data.subarray(0, 12))
-    decipher.setAAD(Buffer.from(user))
-    decipher.setAuthTag(data.subarray(12, 28))
-    return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()])
+    return decrypt(data, user, key)
   } catch {
     throw invalid()
   }

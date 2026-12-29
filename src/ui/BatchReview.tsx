@@ -19,7 +19,7 @@ export function BatchReview({
   review: (items: Item[]) => void
   back: () => void
 }) {
-  const { data, trip, update, close } = useStore()
+  const { data, trip, update, close, cloud } = useStore()
   const [drafts, change] = useState(items)
   const [excluded, exclude] = useState<number[]>([])
   const [selected, select] = useState<number>()
@@ -79,7 +79,15 @@ export function BatchReview({
           <small>勾选后会同时加入衣橱和已带清单。已有的单品可在「核对额外带上的衣物」中勾选。</small>
         )}
         {!!pictures.length && (
-          <Check label="将预览小图一起保存，请先检查人像和隐私" checked={savePictures} onChange={include} />
+          <Check
+            label={
+              cloud.owner
+                ? '保存并同步预览小图，请先检查人像和隐私'
+                : '将预览小图一起保存，请先检查人像和隐私'
+            }
+            checked={savePictures}
+            onChange={include}
+          />
         )}
         {rows.map(({ item, preview, index, uncertain, checked, unavailable }) => {
           const raw = drafts[index].item
