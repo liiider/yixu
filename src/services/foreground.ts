@@ -10,6 +10,7 @@ export interface Foreground {
   pixels: Uint8ClampedArray
   bounds: Bounds
   color: string
+  dominant: boolean
 }
 
 function around(i: number, w: number, length: number, visit: (n: number) => void) {
@@ -139,5 +140,9 @@ export function extractForeground(input: Uint8ClampedArray, w: number, h: number
     contrast / samples < tolerance + 14
   )
     return
-  return { pixels, bounds, color: [...shades].sort((a, b) => b[1] - a[1])[0][0] }
+  const [color, count] = [...shades].sort((a, b) => b[1] - a[1])[0]
+  const neutral = Math.max(red, green, blue) - Math.min(red, green, blue) <= 12
+  const dominant =
+    neutral && noise <= 12 && largest >= area * 0.85 && samples >= 48 && count / samples >= 0.65
+  return { pixels, bounds, color, dominant }
 }

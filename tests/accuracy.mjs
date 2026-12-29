@@ -7,6 +7,7 @@ import { settings } from '../server/api.ts'
 import { acquire, products } from './real-products.mjs'
 
 const online = process.argv.includes('--openai')
+const photoOnly = process.argv.includes('--photos-only')
 const provider = online ? settings(process.env).ai : undefined
 if (
   online &&
@@ -132,6 +133,7 @@ async function enter(browser, sample, photo, buffer) {
       confirmations: 1,
       manual,
       detected: raw?.kind,
+      modelColor: raw?.items.length === 1 ? raw.items[0].color : undefined,
       name: manual ? '' : item.name,
       category: manual ? '' : item.category,
       color,
@@ -153,9 +155,16 @@ async function enter(browser, sample, photo, buffer) {
     await page.close()
   }
 }
-const browser = await chromium.launch({ channel: process.env.YIXU_BROWSER ?? 'msedge', headless: true })
+const browserEnv = { ...process.env }
+delete browserEnv.OPENAI_API_KEY
+delete browserEnv.YIXU_AI_KEY
+const browser = await chromium.launch({
+  channel: process.env.YIXU_BROWSER ?? 'msedge',
+  headless: true,
+  env: browserEnv,
+})
 try {
-  for (const photo of [false, true]) {
+  for (const photo of photoOnly ? [true] : [false, true]) {
     for (const product of products) {
       if (photo && product.listingOnly) continue
       if (process.env.YIXU_TEST_PRODUCT && product.slug !== process.env.YIXU_TEST_PRODUCT) continue
@@ -174,7 +183,7 @@ try {
         }
         result = await enter(browser, product, photo, buffer)
       } catch (e) {
-        result = { error: `公开素材 · ${e.name}` }
+        result = { error: `公开素材 · ${e.status ?? e.name}` }
       }
       const record = { sample: product.slug, photo, acquisitionCount, ...result }
       records.push(record)
@@ -199,6 +208,7 @@ try {
   }
   for (const photo of [false, true]) {
     const rows = records.filter((row) => row.photo === photo)
+    if (rows.length === 0) continue
     const score = (key) => rows.filter((row) => row[key]).length
     const times = rows
       .map((row) => row.recognitionMs)
@@ -221,6 +231,7 @@ try {
         category: score('categoryOK'),
         style: score('styleOK'),
         color: score('colorOK'),
+        correctedColor: rows.filter((row) => row.modelColor && row.modelColor !== row.color).length,
         brand: score('brandOK'),
         unexpectedBrand: rows.filter((r) => photo && r.brand).length,
         unexpectedSize: rows.filter((r) => r.size && !r.sizeOK).length,

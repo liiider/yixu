@@ -66,6 +66,9 @@ export async function acquire(browser, sample, photo) {
         el.src = url
       }, image)
       await page.waitForFunction(() => document.images[0].naturalWidth >= 240)
+      // A progressively loaded image can report its dimensions before the hem
+      // is visible. Wait for decoding so the test uses the whole garment.
+      await img.evaluate((el) => el.decode())
       return await img.screenshot()
     }
     const res = await page.goto(sample.url, { waitUntil: 'domcontentloaded', timeout: 30000 })
@@ -76,7 +79,12 @@ export async function acquire(browser, sample, photo) {
       () =>
         document.fonts.status === 'loaded' &&
         Array.from(document.images).some(
-          (el) => el.width > 300 && el.naturalWidth > 200 && el.getBoundingClientRect().top < 800,
+          (el) =>
+            el.complete &&
+            el.width > 300 &&
+            el.naturalWidth > 200 &&
+            el.getBoundingClientRect().top < 800 &&
+            el.getBoundingClientRect().bottom > 0,
         ),
     )
     if (sample.brand === 'NIKE') {
@@ -110,6 +118,7 @@ export async function acquire(browser, sample, photo) {
             el.src = src
           }, url)
           await only.waitForFunction(() => document.images[0].naturalWidth >= 240, null, { timeout: 15000 })
+          await only.locator('img').evaluate((el) => el.decode())
           return await only.locator('img').screenshot()
         } finally {
           await only.close()

@@ -28,6 +28,16 @@ export function withoutPhoto(item: Item): Item {
 export function candidateCategory(row: VisionItem) {
   return row.category || readDescription(row.name ?? '')?.category
 }
+
+function checkGarmentColor(row: VisionItem, photo: Photo): VisionItem {
+  if (!photo.dominant || !photo.color) return row
+  if (!row.color?.trim()) return { ...row, color: photo.color }
+  // Very dark blues often look black at model input size. Only resolve this
+  // ambiguity on a single isolated garment with consistent colour evidence.
+  if (photo.color !== '深藏青' || !/^(?:纯?黑色?|black)$/i.test(row.color.trim())) return row
+  return { ...row, color: photo.color, name: row.name?.replace(/^纯?黑色(?=.)/, '') }
+}
+
 export async function scanPhoto(
   photo: Photo,
   kind: Purpose,
@@ -68,7 +78,7 @@ export async function scanPhoto(
         ? await listingImage(photo.image)
         : undefined
     candidates.push({
-      reading: row,
+      reading: origin === '单品照' && result.items.length === 1 ? checkGarmentColor(row, photo) : row,
       origin,
       preview:
         picture ??

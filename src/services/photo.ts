@@ -7,6 +7,7 @@ export { closestColor } from './colors'
 export interface Photo {
   image: string
   color: string
+  dominant?: boolean
   cutout?: string
 }
 function isolate(ctx: CanvasRenderingContext2D, width: number, height: number, input: ImageData) {
@@ -30,7 +31,7 @@ function isolate(ctx: CanvasRenderingContext2D, width: number, height: number, i
   final.imageSmoothingQuality = 'high'
   final.drawImage(work, x, y, w, h, (size - w * scale) / 2, (size - h * scale) / 2, w * scale, h * scale)
   const cutout = photoSchema.safeParse(canvas.toDataURL('image/webp', 0.94)).data
-  return cutout ? { color: result.color, cutout } : undefined
+  return cutout ? { color: result.color, dominant: result.dominant, cutout } : undefined
 }
 
 export async function cropPreview(
