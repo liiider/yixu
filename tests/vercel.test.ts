@@ -1,6 +1,28 @@
 import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { expect, test } from 'vitest'
+import ts from 'typescript'
 import { createApi } from '../server/api'
+
+test('托管函数转译后，整条本地依赖链都引用可供 Node 加载的 JS 文件', () => {
+  const config = ts.readConfigFile('tsconfig.json', ts.sys.readFile)
+  const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, process.cwd())
+  const pending = new Set([resolve('api/[endpoint].ts')])
+  for (const fileName of pending) {
+    const { outputText } = ts.transpileModule(readFileSync(fileName, 'utf8'), {
+      fileName,
+      compilerOptions: { ...options, noEmit: false },
+    })
+    for (const { fileName: ref } of ts.preProcessFile(outputText).importedFiles) {
+      if (!ref.startsWith('.')) continue
+      expect(ref, fileName).toMatch(/\.js$/)
+      pending.add(resolve(dirname(fileName), `${ref.slice(0, -3)}.ts`))
+    }
+  }
+  expect(pending.has(resolve('server/api.ts'))).toBe(true)
+  expect(pending.has(resolve('server/personal-ai.ts'))).toBe(true)
+})
 
 test('托管端只接收 HTTPS 同源请求，连接凭据使用 Secure Cookie，限流按平台提供的来源分开', async () => {
   const api = createApi({ vercel: true })
