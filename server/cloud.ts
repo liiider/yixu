@@ -54,7 +54,8 @@ async function sync(
   // conditional manifest write below, so uploads need not read the full index.
   if (request.action === 'upload') return stage(store, key, request)
   const path = `${prefix(id)}index`
-  const current = await store.read(path)
+  const updating = request.action === 'push' && request.revision !== id
+  const current = await store.read(path, updating ? 'update' : undefined)
   const prior: z.infer<typeof manifest> = current
     ? manifest.parse(JSON.parse(decrypt(current.bytes, path, key).toString()))
     : { revision: id, items: [], photos: {} }

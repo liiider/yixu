@@ -3,7 +3,7 @@ import { ServiceError } from './remote.ts'
 
 export type StorageConfig = { blob: true } | { database: string | DatabaseSync }
 export interface PrivateStore {
-  read(path: string): Promise<{ bytes: Buffer; tag: string } | undefined>
+  read(path: string, mode?: 'update'): Promise<{ bytes: Buffer; tag: string } | undefined>
   // No tag means create-only. Updating a manifest always needs its current tag.
   write(path: string, bytes: Buffer, tag?: string, ttlDays?: number): Promise<void>
   keep(paths: string[]): Promise<void>

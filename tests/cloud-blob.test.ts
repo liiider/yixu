@@ -1,12 +1,41 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { get, put, setTtl, del, BlobPreconditionFailedError } from '@vercel/blob'
+import { get, head, put, setTtl, del, BlobPreconditionFailedError } from '@vercel/blob'
 import { blobStore } from '../server/cloud-blob'
 
 vi.mock('@vercel/blob', async (original) => {
   const library = await original<typeof import('@vercel/blob')>()
-  return { ...library, get: vi.fn(), put: vi.fn(), setTtl: vi.fn(), del: vi.fn() }
+  return { ...library, get: vi.fn(), head: vi.fn(), put: vi.fn(), setTtl: vi.fn(), del: vi.fn() }
 })
 afterEach(() => vi.resetAllMocks())
+test('写入前取存储元数据的版本，避免把下载响应的缓存标识当作写入条件', async () => {
+  const path = 'v1/closets/test/index'
+  const blob = {
+    url: 'https://example.invalid',
+    downloadUrl: 'https://example.invalid',
+    pathname: path,
+    cacheControl: '',
+    contentDisposition: '',
+    contentType: 'application/octet-stream',
+    size: 7,
+    uploadedAt: new Date(),
+    etag: '"storage-version"',
+  }
+  vi.mocked(head).mockResolvedValueOnce(blob)
+  const stream = new Response('content').body
+  if (!stream) throw new Error('Missing test stream')
+  vi.mocked(get).mockResolvedValueOnce({
+    blob: { ...blob, etag: 'W/"download-version"' },
+    stream,
+    statusCode: 200,
+    headers: new Headers(),
+  })
+  const read = await blobStore.read(path, 'update')
+  expect(read?.bytes.toString()).toBe('content')
+  expect(read?.tag).toBe(blob.etag)
+  expect(head).toHaveBeenCalledBefore(vi.mocked(get))
+  await blobStore.write(path, Buffer.from('next'), read?.tag)
+  expect(put).toHaveBeenCalledWith(path, expect.anything(), expect.objectContaining({ ifMatch: blob.etag }))
+})
 test('私有 Blob 强一致读取、创建不覆盖，覆盖必须有 ETag 条件', async () => {
   vi.mocked(get).mockResolvedValueOnce(null)
   expect(await blobStore.read('v1/index')).toBeUndefined()

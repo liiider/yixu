@@ -1,11 +1,19 @@
-import { BlobPreconditionFailedError, del, get, put, setTtl } from '@vercel/blob'
+import { BlobPreconditionFailedError, del, get, head, put, setTtl } from '@vercel/blob'
 import { conflict, missingPhoto, type PrivateStore } from './cloud-store.ts'
 
-async function read(path: string) {
+async function read(path: string, mode?: 'update') {
+  // Conditional PUT needs the storage API's ETag, which can differ from an
+  // HTTP download validator. Read it BEFORE fetching the uncached bytes. A
+  // concurrent writer can then only cause a safe conflict, never a stale PUT.
+  const metadata = mode === 'update' ? await head(path) : undefined
   const result = await get(path, { access: 'private', useCache: false })
-  if (!result) return
-  if (result.statusCode !== 200 || !result.blob.etag) throw new Error('Storage read incomplete')
-  return { tag: result.blob.etag, bytes: Buffer.from(await new Response(result.stream).arrayBuffer()) }
+  if (!result) {
+    if (metadata) throw conflict()
+    return
+  }
+  const tag = metadata ? metadata.etag : result.blob.etag
+  if (result.statusCode !== 200 || !tag) throw new Error('Storage read incomplete')
+  return { tag, bytes: Buffer.from(await new Response(result.stream).arrayBuffer()) }
 }
 
 export const blobStore: PrivateStore = {
