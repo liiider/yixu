@@ -6,6 +6,7 @@ import { resetScene } from '../domain/personalization'
 import { categories, cuts, scenes, styles, type Preferences, type Profile } from '../domain/schema'
 import { useStore } from '../state'
 import { ItemLine, LookPhoto } from './art'
+import { AIEntry } from './AISettings'
 import { Check, Choice, NumberField, PageHead, Tags, Text } from './controls'
 
 const fields = {
@@ -70,6 +71,7 @@ export function ProfilePage() {
             onChange={(name) => patch({ name })}
             placeholder="选填"
           />
+          <AIEntry />
           <details>
             <summary>身体净尺寸</summary>
             <div className="stack">

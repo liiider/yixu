@@ -6,14 +6,17 @@ export function Sheet({
   title,
   children,
   footer,
+  onDismiss,
   wide = false,
 }: {
   title: string
   children: ReactNode
   footer?: ReactNode
+  onDismiss?: () => void
   wide?: boolean
 }) {
-  const { close } = useStore()
+  const { close: closePanel } = useStore()
+  const close = onDismiss ?? closePanel
   const ref = useRef<HTMLDialogElement>(null)
   const label = useId()
   useLayoutEffect(() => {

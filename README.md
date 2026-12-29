@@ -16,7 +16,7 @@
 
 ## 开始使用
 
-衣序 v0.11 是一款响应式 PWA。使用 Node.js 24 和 npm，在新克隆的仓库根目录运行
+衣序 v0.12 是一款响应式 PWA。使用 Node.js 24 和 npm，在新克隆的仓库根目录运行
 
 ```sh
 npm ci
@@ -68,12 +68,20 @@ npm start
 
 ## 用自己的 OpenAI API 密钥
 
+访客可以从「我的 → AI 设置」或照片录入页打开设置。站点提供测试额度时可直接体验，也能切到本机识别或连接个人 OpenAI。个人模式可选模型、图片精细度、四种提示词和可选的图像生成，随时恢复默认值。个人连接只在当前标签页生效，刷新后需重新连接，最长一小时。[连接方式与隐私](docs/AI.md#个人连接)
+
 仓库不提供共用密钥。每位开发者在自己的服务端设置 `OPENAI_API_KEY`，可从密钥管理工具注入进程环境，也可使用由 Git 忽略的本机 `.env`。保持 `YIXU_AI_BASE_URL` 为空并重启服务。[OpenAI 的密钥配置指引](https://developers.openai.com/api/docs/quickstart)
 
 - 默认使用 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) 处理文字和图片，启用[结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs)。需要账号有相应的模型权限及额度。生成模特图需另行配置，默认关闭。
 - 箭头在本机处理常用中文描述。点击「发给 AI 整理」「同意并在线识别」或「同意并识别截图」才会把对应资料发给模型。在线对话也需要用户启用。官网读取、天气和图册有各自的数据来源。
 - 运行 `npm run test:openai` 可自测。它会向官方接口发出至多三次可能计费的请求，使用虚构的单品、行程和仓库内的示例图。缺少密钥或选择了其他服务时会显示 `SKIPPED`，并以非零状态退出。常规测试不会调用付费接口。
 - 阅读[识别、合身判断和隐私边界](docs/AI.md)，了解何时提示核对、如何复现测试和查看原始依据。
+
+## 部署到 Vercel
+
+导入自己的仓库，根目录选项目根目录，框架选 Vite，运行时使用 Node.js 24。仓库的 [Vercel 配置](vercel.json) 构建前端并发布 [同源接口](api/%5Bendpoint%5D.ts)。如需向访客提供在线体验，把自己的 `OPENAI_API_KEY` 作为 [Production 敏感环境变量](https://vercel.com/docs/environment-variables/sensitive-environment-variables) 配置，更新后重新部署。不要给变量加 `VITE_` 前缀。无服务端密钥也可使用个人连接。
+
+公开站点的默认 AI 调用会计入部署者的账户。内存限流按实例执行，不能保证控制总费用。正式对外服务应配置身份校验、持久限流和预算监控。Vercel 版本关闭本地 SQLite 备份，衣橱保存在当前浏览器。使用自定义域名后，原域名的浏览器数据不会自动迁移。
 
 ## 可选配置
 
@@ -104,6 +112,9 @@ React 19、严格类型 TypeScript 和 Vite 8 负责交互与构建。CSS 容器
 | `npm run test:e2e` | 桌面与手机关键任务，含过期模特响应、上传、购买与旅行操作 |
 | `npm run test:quick` | 隔离模型响应，验证一次确认、多件入橱、尺寸收起、行程截图、未授权图片不会留存 |
 | `npm run test:wardrobe` | 使用自有图片和合成商品截图，实跑浏览器内 OCR、提取单品图、批量入橱和围绕单品搭配 |
+| `npm run test:ai-settings` | 在三种宽度验证个人连接、设置修改、标签页隔离及切换，模拟模型响应 |
+| `npm run test:accuracy` | 联网获取真实商品截图和单品照，测试本机识别及重开，不调用模型 |
+| `npm run test:accuracy:openai` | 相同样本通过官方 OpenAI 识别，最多 19 次计费请求。详见[识别实测](docs/ACCURACY.md) |
 | `npm run test:pwa` | 正式服务的安装条件、离线重载、已确认衣橱和离线读图 |
 | `npm run test:stores` | 实际访问四个品牌商品样例，核验完整商品、有限预览和失败处理，用网页可见标题的截图实测本机识别 |
 | `npm run test:visual` | 七种视口、五个主页面和手填单品的截图及溢出检查 |

@@ -4,11 +4,14 @@ import { createProvider, type ProviderSettings } from './ai.ts'
 import type { vault } from './backup.ts'
 import { ServiceError } from './remote.ts'
 import { getLibrary, getProduct } from './sources.ts'
+import { isAIAction, defaultAI } from '../src/services/ai-options.ts'
+import { changeSession, officialBase, personalRequest } from './personal-ai.ts'
 
 export interface Settings {
   sync?: boolean
   database?: string
   origin?: string
+  vercel?: boolean
   ai?: ProviderSettings
 }
 export function settings(env: NodeJS.ProcessEnv): Settings {
@@ -19,9 +22,9 @@ export function settings(env: NodeJS.ProcessEnv): Settings {
     database: '.local/yixu.sqlite',
     origin: env.YIXU_PUBLIC_ORIGIN,
     ai: {
-      base: custom || (openAI ? 'https://api.openai.com/v1' : undefined),
+      base: custom || (openAI ? officialBase : undefined),
       key: custom ? env.YIXU_AI_KEY?.trim() : openAI || undefined,
-      chatModel: env.YIXU_AI_CHAT_MODEL?.trim() || (openAI ? 'gpt-5.4-mini' : undefined),
+      chatModel: env.YIXU_AI_CHAT_MODEL?.trim() || (openAI ? defaultAI.model : undefined),
       imageModel: env.YIXU_AI_IMAGE_MODEL?.trim() || undefined,
     },
   }
@@ -64,34 +67,49 @@ export function createApi(config: Settings) {
   function guard(req: IncomingMessage, path: string) {
     const host = req.headers.host ?? ''
     const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/.test(host)
-    const valid = loopback ? `http://${host}` : canonical?.host === host ? canonical.origin : undefined
+    const hosted = config.vercel && /^[a-z\d][a-z\d.-]{0,251}[a-z\d]$/i.test(host) && !loopback
+    const valid = hosted
+      ? `https://${host}`
+      : loopback && !config.vercel
+        ? `http://${host}`
+        : canonical?.host === host
+          ? canonical.origin
+          : undefined
     if (
       !valid ||
       (req.headers.origin && req.headers.origin !== valid) ||
-      (req.method === 'POST' && !req.headers.origin)
+      (req.method === 'POST' && !req.headers.origin) ||
+      (req.headers['sec-fetch-site'] &&
+        !['same-origin', 'none'].includes(String(req.headers['sec-fetch-site'])))
     ) {
       throw new ServiceError(403, '只允许本站请求。')
     }
     const now = Date.now()
     if (traffic.size > 2048) for (const [key, value] of traffic) if (value.until <= now) traffic.delete(key)
-    const group = ['assistant', 'recognize', 'itinerary', 'render'].includes(path)
+    const group = isAIAction(path)
       ? 'model'
-      : path === 'backup'
+      : path === 'backup' || path === 'ai-session'
         ? 'account'
         : 'catalog'
-    const identifier = `${req.socket.remoteAddress ?? 'local'}-${group}`
+    const forwarded = config.vercel
+      ? String(req.headers['x-vercel-forwarded-for'] ?? req.headers['x-forwarded-for'] ?? '')
+          .split(',')[0]
+          .trim()
+      : ''
+    const identifier = `${forwarded || req.socket.remoteAddress || 'local'}-${group}`
     const entry = traffic.get(identifier)
     const rate = entry && entry.until > now ? entry : { count: 0, until: now + 60000 }
     rate.count++
     if (traffic.size > 4096 || rate.count > (group === 'catalog' ? 90 : group === 'account' ? 12 : 10))
       throw new ServiceError(429, '访问频繁，请稍后再试。')
     traffic.set(identifier, rate)
+    return valid
   }
   async function handle(req: IncomingMessage, res: ServerResponse) {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost')
       const path = url.pathname.replace(/^\/api\//, '')
-      guard(req, path)
+      const origin = guard(req, path)
       if (path === 'capabilities' || path === 'library') {
         if (req.method !== 'GET') throw new ServiceError(405, '请求方式不支持。')
         if (path === 'capabilities')
@@ -104,7 +122,9 @@ export function createApi(config: Settings) {
         return
       }
       if (req.method !== 'POST') throw new ServiceError(405, '请求方式不支持。')
-      if (path === 'product') {
+      if (path === 'ai-session') {
+        send(res, 200, await changeSession(req, res, origin, await body(req, 22000)))
+      } else if (path === 'product') {
         const payload = z
           .object({ url: z.string().min(1).max(2048) })
           .strict()
@@ -116,14 +136,15 @@ export function createApi(config: Settings) {
         const file = config.database
         database ??= import('./backup.ts').then((m) => m.vault(file))
         send(res, 200, await (await database).perform(data))
-      } else if (
-        path === 'assistant' ||
-        path === 'recognize' ||
-        path === 'itinerary' ||
-        path === 'render'
-      ) {
+      } else if (isAIAction(path)) {
         const max = path === 'recognize' || path === 'itinerary' ? 2600000 : 18000
-        send(res, 200, await provider.run(path, await body(req, max)))
+        const personal = req.headers['x-yixu-session'] !== undefined
+        const data = await body(req, personal ? max + 22000 : max)
+        const call = personal ? personalRequest(req, origin, data) : { provider, input: data }
+        const result = await call.provider.run(path, call.input)
+        if (config.vercel && path === 'render' && JSON.stringify(result).length > 4400000)
+          throw new ServiceError(413, '这次生成的图太大，暂时无法展示。')
+        send(res, 200, result)
       } else send(res, 404, { error: '找不到此服务。' })
     } catch (e) {
       if (e instanceof ServiceError) send(res, e.status, { error: e.message })

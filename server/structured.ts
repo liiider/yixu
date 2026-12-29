@@ -26,10 +26,18 @@ const outputs = {
         name: nullable,
         category: z.enum(categories).nullable(),
         color: nullable,
-        brand: nullable,
-        size: nullable,
+        labelQuote: z
+          .string()
+          .nullable()
+          .describe(
+            '先逐字摘录可见品牌文字和已选尺码、货号或成分的原文，多处用空格分开。若要填 brand、size、sku、material 则此项必填。不能包含个人信息。',
+          ),
+        brand: z.string().nullable().describe('只填 labelQuote 内原文可见的品牌，含官网页眉品牌文字。'),
+        size: z
+          .string()
+          .nullable()
+          .describe('只填 labelQuote 已选或单一明示的标码，不含“码”，不取候选尺码和模特尺码。'),
         sku: nullable,
-        labelQuote: nullable,
         material: nullable,
         care: nullable,
         price: optionalNumber,

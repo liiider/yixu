@@ -21,7 +21,7 @@ const englishStyles: [RegExp, string][] = [
   [/\b(?:shoes?|sneakers?|boots?|loafers?|trainers?)\b/i, '鞋子'],
 ]
 const foreignColor =
-  /\b(?:(?:light|dark) (?:blue|gray|grey)|navy blue|black|white|blue|navy|brown|green|red|pink|yellow|purple|olive|ivory|indigo|khaki|beige|charcoal|grey|gray)\b/i
+  /\b(?:(?:light|dark) (?:blue|gray|grey)|navy blue|dark navy|khaki green|black|white|blue|navy|brown|green|red|pink|yellow|purple|olive|ivory|indigo|khaki|beige|charcoal|grey|gray)\b/i
 const brands =
   /优衣库|无印良品|耐克|阿迪达斯|李宁|安踏|迪卡侬|波司登|太平鸟|(?<![a-z])(?:UNIQLO|MUJI|NIKE|ADIDAS|ASKET|COS|ZARA|ARKET|EVERLANE|LEVI'S|NEW BALANCE|THE NORTH FACE|H&M)(?![a-z])/i
 const sensitive =
@@ -66,13 +66,17 @@ function detail(text: string) {
   const pickedSize = selected && readDescription(`${selected} 衬衫`)?.size
   const size = text
     .match(
-      /(?:尺码|标码|size)\s*[:=]?\s*((?:[2-5]X|X{0,3})[SL]|M|\d{2}(?:\.5)?)(?![\dA-Za-z]|\s*[,/、 \t]\s*(?:[SMLX]|\d{2}))/i,
+      /(?:尺码|标码|\bsize)[ \t]*[:=]?[ \t]*(?:(?:wo)?men|unisex|kids)?[ \t]*((?:[2-5]X|X{0,3})[SL]|M|\d{2}(?:\.5)?)(?![\dA-Za-z]|[ \t]*[,/、 \t][ \t]*(?:[SMLX]|\d{2}))/i,
     )?.[1]
     ?.toUpperCase()
   return { brand, sku, color, size: pickedSize || size }
 }
 
-export function parseListing(raw: string, allowEvidence = false): VisionItem | undefined {
+export function parseListing(
+  raw: string,
+  allowEvidence = false,
+  screenshot = false,
+): VisionItem | undefined {
   const text = raw
     .slice(0, 4000)
     .normalize('NFKC')
@@ -84,7 +88,12 @@ export function parseListing(raw: string, allowEvidence = false): VisionItem | u
     .trim()
   const base = readDescription(text)
   const english = !base && englishStyles.find(([pattern]) => pattern.test(text))?.[1]
-  const info = detail(text)
+  // A short, isolated 尺码 line is sometimes returned as 矿码 by the Chinese OCR.
+  const info = detail(
+    screenshot
+      ? text.replace(/^矿码(?=\s*[:=]?\s*(?:(?:[2-5]X|X{0,3})[SL]|M|\d{2}(?:\.5)?)\s*$)/gim, '尺码')
+      : text,
+  )
   const price = chosenPrice(text)
   const fields = base ?? readDescription(`${text} 衬衫`)
   const name = base?.name || english || undefined
@@ -109,7 +118,11 @@ export function parseListing(raw: string, allowEvidence = false): VisionItem | u
     category: name ? guessCategory(name) : undefined,
     brand: info.brand,
     sku: info.sku,
-    size: info.size || fields?.size,
+    size:
+      info.size ||
+      (!screenshot || /(?:^|[^A-Za-z0-9])(?:(?:[2-5]X|X{0,3})[SL]|M|\d{2}(?:\.5)?)\s*码/i.test(text)
+        ? fields?.size
+        : undefined),
     color: info.color,
     price,
     fit,

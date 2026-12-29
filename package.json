@@ -1,7 +1,7 @@
 {
   "name": "yixu",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.12.0",
   "type": "module",
   "engines": {
     "node": ">=24.0.0 <25"
@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "start": "node --env-file-if-exists=.env server/start.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "biome lint src server tests vite.config.ts vitest.config.ts package.json tsconfig.json",
+    "lint": "biome lint src server api tests vite.config.ts vitest.config.ts package.json tsconfig.json vercel.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:pwa": "node tests/pwa-smoke.mjs",
@@ -28,6 +28,9 @@
     "test:network": "node tests/network.mjs",
     "test:stores": "node tests/sources-live.mjs",
     "test:openai": "node --env-file-if-exists=.env tests/openai-smoke.mjs",
+    "test:accuracy": "node tests/accuracy.mjs",
+    "test:ai-settings": "node tests/ai-browser.mjs",
+    "test:accuracy:openai": "node --env-file-if-exists=.env tests/accuracy.mjs --openai",
     "check": "npm run build && npm run typecheck && npm run lint && npm run test:coverage"
   },
   "dependencies": {

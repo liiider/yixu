@@ -582,6 +582,42 @@
 .feed-row span {
   flex: 1;
 }
+.ai-entry {
+  text-align: left;
+  border-block: 1px solid var(--line);
+  padding-block: 14px;
+}
+.ai-entry span,
+.ai-settings strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ai-entry small {
+  white-space: normal;
+  display: block;
+  margin-top: 3px;
+}
+.ai-settings {
+  scroll-margin-block-start: 16px;
+}
+.ai-settings .field > label,
+.ai-settings .check {
+  font-size: 14px;
+}
+.ai-settings textarea {
+  font-family: inherit;
+  min-height: 7rem;
+  resize: vertical;
+}
+.ai-settings .link,
+.photo-reading .ai-link {
+  align-self: flex-start;
+  min-height: 42px;
+  font-size: 14px;
+}
+.ai-settings .row:empty {
+  display: none;
+}
 .chat-compose {
   display: flex;
   gap: 8px;

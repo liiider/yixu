@@ -1,6 +1,64 @@
 import { z } from 'zod'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { isAIAction, sessionResult, aiOptions, type AIOptions } from './ai-options'
 import { cleanProductUrl, librarySchema, productSchema, type Product, type Library } from './contracts'
+
+type Connection = z.infer<typeof sessionResult> & { options: AIOptions }
+type Mode = Connection | 'site' | 'off' | 'expired'
+let mode: Mode = 'site'
+let expiry: ReturnType<typeof setTimeout> | undefined
+const listeners = new Set<() => void>()
+function subscribe(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+function current() {
+  return mode
+}
+function selectMode(next: Mode) {
+  clearTimeout(expiry)
+  mode = next
+  if (typeof next === 'object') {
+    expiry = setTimeout(() => selectMode('expired'), Math.max(0, next.expires - Date.now()))
+  }
+  for (const fn of listeners) fn()
+}
+export function useAIConnection() {
+  return useSyncExternalStore(subscribe, current)
+}
+
+export async function connectAI(key: string, options: AIOptions, verify: boolean, signal: AbortSignal) {
+  const before = current()
+  if (!key.trim() && typeof before !== 'object') throw new Error('请输入自己的 OpenAI 密钥。')
+  if (key.trim() && !/^[A-Za-z0-9_.-]{20,512}$/.test(key.trim()))
+    throw new Error('密钥不完整，请重新粘贴。')
+  const preferences = aiOptions.safeParse(options)
+  if (!preferences.success) throw new Error('请检查模型名和提示词，密钥只能填在密钥栏。')
+  const result = await request(
+    'ai-session',
+    sessionResult,
+    { action: 'connect', key: key.trim() || undefined, options: preferences.data, verify },
+    signal,
+  )
+  if (signal.aborted || before !== current()) throw new Error('连接已变化，请重试。')
+  selectMode({ ...result, options: preferences.data })
+}
+export async function disconnectAI(next: 'off' | 'site' = 'off') {
+  const before = current()
+  const pending =
+    typeof before === 'object'
+      ? request(
+          'ai-session',
+          z.object({ ok: z.literal(true) }),
+          { action: 'disconnect' },
+          AbortSignal.timeout(5000),
+        )
+      : undefined
+  selectMode(next)
+  if (pending) await pending
+}
 
 export async function request<T>(
   path: string,
@@ -8,19 +66,31 @@ export async function request<T>(
   payload?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  const before = current()
+  const ai = isAIAction(path)
+  if (ai && before !== 'site' && (typeof before !== 'object' || before.expires <= Date.now())) {
+    if (typeof before === 'object') selectMode('expired')
+    throw new Error('在线 AI 已暂停，请在 AI 设置中重新连接。')
+  }
+  const personal = typeof before === 'object' && (ai || path === 'ai-session') ? before : undefined
+  const body = personal && ai ? { input: payload, options: personal.options } : payload
   const res = await fetch(`/api/${path}`, {
     method: payload === undefined ? 'GET' : 'POST',
     headers: {
       Accept: 'application/json',
+      ...(personal ? { 'X-Yixu-Session': personal.session } : {}),
       ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     credentials: 'same-origin',
+    redirect: 'error',
     cache: 'no-store',
-    body: payload === undefined ? undefined : JSON.stringify(payload),
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: signal ?? AbortSignal.timeout(18000),
   }).catch(() => {
     throw new Error('网络暂不可用，请检查连接或使用本机功能。')
   })
+  if (ai && before !== current()) throw new Error('AI 设置已变化，请重新确认后再试。')
+  if (ai && personal && res.status === 401) selectMode('expired')
   if (!res.headers.get('Content-Type')?.includes('application/json'))
     throw new Error('当前站点未启用衣序在线服务。')
   const json: unknown = await res.json().catch(() => {
@@ -51,7 +121,7 @@ export const capabilities = z.object({
   brand: z.boolean(),
   provider: z.string(),
 })
-export function useCapabilities() {
+export function useSiteCapabilities() {
   const [caps, set] = useState<z.infer<typeof capabilities>>()
   useEffect(() => {
     let active = true
@@ -67,6 +137,14 @@ export function useCapabilities() {
     }
   }, [])
   return caps
+}
+
+export function useCapabilities() {
+  const site = useSiteCapabilities()
+  const chosen = useAIConnection()
+  if (!site || chosen === 'site') return site
+  if (typeof chosen !== 'object') return { ...site, assistant: false, render: false, provider: '' }
+  return { ...site, assistant: true, render: chosen.options.render, provider: 'OpenAI（个人密钥）' }
 }
 
 let cached: Library | undefined

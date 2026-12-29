@@ -14,6 +14,7 @@ import {
 } from '../services/photo-reading'
 import { Check, Choice } from './controls'
 import type { ItemProps } from './Fields'
+import { AIEntry } from './AISettings'
 const PhotoCrop = lazy(() => import('./PhotoCrop').then(({ PhotoCrop }) => ({ default: PhotoCrop })))
 
 type Frame = Photo & { hint?: string; id: string }
@@ -338,6 +339,7 @@ export function PhotoEntry({
                   {canBatch && !isProof ? '最多 10 张，' : ''}每张 12 MB 以内，支持 JPG、PNG、WebP。
                 </small>
               )}
+              <AIEntry compact disabled={busy} />
             </>
           )}
           {first &&

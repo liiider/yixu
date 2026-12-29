@@ -22,6 +22,8 @@ const colors: Record<string, string> = {
   ivory: '象牙白',
   indigo: '靛蓝',
   khaki: '卡其',
+  khakigreen: '卡其绿',
+  darknavy: '深藏青',
   beige: '米',
   charcoal: '炭灰',
   lightgrey: '浅灰',

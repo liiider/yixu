@@ -1,0 +1,15 @@
+.local
+.codex
+.agents
+.npm-cache
+.env
+.env.*
+*.log
+*.pem
+*.key
+*.sqlite
+coverage
+dist
+node_modules
+docs
+tests

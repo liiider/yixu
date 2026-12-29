@@ -10,7 +10,7 @@ export async function readScreenshot(
   proof = false,
 ) {
   const text = await readImageText(image, signal, progress)
-  return text ? parseListing(text, proof) : undefined
+  return text ? parseListing(text, proof, true) : undefined
 }
 
 export async function readImageText(image: string, signal: AbortSignal, progress: (p: number) => void) {

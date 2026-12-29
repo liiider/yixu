@@ -1,6 +1,50 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { createProvider } from '../server/ai'
 import { settings } from '../server/api'
+import { verifiedVision } from '../server/extraction'
+test('单品照误读的标签、价格和品牌不能靠模型自引入柜，局部框有误仍保留款色', () => {
+  const row = {
+    name: '短袖T恤',
+    brand: 'Anchor',
+    labelQuote: 'Anchor',
+    color: '白色',
+    category: '上装',
+    price: 399,
+    priceQuote: '399元',
+    crop: { x: 0.3, y: 0, w: 65, h: 80 },
+  }
+  expect(verifiedVision({ kind: '单品照', items: [row] }).items[0]).toEqual({
+    name: row.name,
+    category: row.category,
+    color: row.color,
+  })
+  expect(
+    verifiedVision({ kind: '商品截图', items: [{ ...row, labelQuote: 'a'.repeat(361) }] }).items[0],
+  ).toEqual({ name: row.name, category: row.category, color: row.color, price: 399 })
+})
+
+test('明确标码只收下标码本身，不能把推荐尺码或并列的可选码当成已选', () => {
+  expect(
+    verifiedVision({ items: [{ name: '短外套', size: 'M码' }] }, '黑色短外套，M码').items[0].size,
+  ).toBe('M')
+  expect(
+    verifiedVision({ items: [{ name: '跑鞋', size: '38.5 码', labelQuote: '尺码 38.5 码' }] }).items[0]
+      .size,
+  ).toBe('38.5')
+  expect(
+    verifiedVision({ items: [{ name: 'T恤', size: 'M码', labelQuote: '尺码 XXL' }] }).items[0].size,
+  ).toBeUndefined()
+  expect(
+    verifiedVision({
+      kind: '商品截图',
+      items: [{ name: 'T恤', size: 'M', labelQuote: 'Size XS S M L XL' }],
+    }).items[0].size,
+  ).toBeUndefined()
+  expect(
+    verifiedVision({ kind: '商品截图', items: [{ name: 'T恤', size: 'M', labelQuote: 'Size: MEN M' }] })
+      .items[0].size,
+  ).toBe('M')
+})
 
 const bearer = crypto.randomUUID()
 const env = { OPENAI_API_KEY: bearer }
