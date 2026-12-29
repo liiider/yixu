@@ -162,6 +162,23 @@ small,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.offline {
+  margin-left: 8px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.resume-entry {
+  margin: 0 0 18px;
+  gap: 14px;
+}
+.resume-entry .link:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.resume-entry .link:last-child {
+  flex: none;
+}
 .weather span {
   font:
     500 12px / 1.4 ui-monospace,
@@ -496,6 +513,9 @@ details > .pair {
   width: 100%;
   text-align: center;
   background: #fff7e3;
+}
+.warning .link {
+  margin-left: 12px;
 }
 .empty {
   display: flex;

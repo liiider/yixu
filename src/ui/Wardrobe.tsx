@@ -13,7 +13,7 @@ import { attachPhoto, type Candidate, type BatchPiece } from '../services/photo-
 import { GarmentAdjust } from './GarmentAdjust'
 
 export function Wardrobe() {
-  const { data, open } = useStore()
+  const { data, open, draft, forgetDraft } = useStore()
   const [category, filter] = useState('全部')
   const [status, show] = useState('全部状态')
   const [text, search] = useState('')
@@ -36,6 +36,16 @@ export function Wardrobe() {
           添加单品
         </button>
       </PageHead>
+      {draft && (
+        <section className="inset split resume-entry" aria-label="今天暂存的文字">
+          <button type="button" className="link" onClick={() => open({ type: 'edit', item: draft })}>
+            继续整理「{draft.name}」
+          </button>
+          <button type="button" className="link" onClick={forgetDraft}>
+            移除暂存
+          </button>
+        </section>
+      )}
       <section className="wardrobe-tools">
         <fieldset className="tabs" aria-label="筛选类别">
           {['全部', ...categories].map((c) => (
@@ -146,7 +156,7 @@ export function ItemEditor({
   official?: boolean
   remaining?: Item[]
 }) {
-  const { data, update, close, open, trip, purchase } = useStore()
+  const { data, update, close, open, trip, purchase, draft, keepDraft, confirmDraft } = useStore()
   const [item, setItem] = useState(original)
   const [batch, reviewAll] = useState<BatchPiece[]>()
   const [preview, showPreview] = useState<Candidate>()
@@ -190,6 +200,7 @@ export function ItemEditor({
     const entry = parsed.data
     const next = merge ? mergeItems(data, entry, merge) : saveItem(data, entry)
     const id = merge?.id ?? entry.id
+    if (draft?.id === entry.id) confirmDraft(next.items.find((i) => i.id === id))
     const route = next.trip ?? trip
     const packed = [...new Set([...route.packed, id])]
     update(
@@ -300,6 +311,25 @@ export function ItemEditor({
             <ItemFields item={item} setItem={setItem} measuring={reference} />
           </div>
         </details>
+        {item.name && !existing && !target && !remaining && !reference && (
+          <div className="split resume-entry">
+            <small>
+              {draft && draft.id !== item.id ? `将替换「${draft.name}」。` : ''}仅当前标签页，今天有效。
+              <br />
+              不含照片和链接。
+            </small>
+            <button
+              type="button"
+              className="link"
+              disabled={busy}
+              onClick={() => {
+                if (!keepDraft(item)) fail('没有暂存成功，请检查单品资料和浏览器存储权限。当前资料还在。')
+              }}
+            >
+              暂存文字，稍后继续
+            </button>
+          </div>
+        )}
         {target === 'travel' && <Check label="同时标为已带上" checked={pack} onChange={setPack} />}
         {!!matches.length && (
           <div className="inset">

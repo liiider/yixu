@@ -1,4 +1,4 @@
-import { cloneElement, type ReactElement, type ReactNode, useEffect, useId, useRef } from 'react'
+import { cloneElement, type ReactElement, type ReactNode, useLayoutEffect, useId, useRef } from 'react'
 import { Sparkle, X } from 'lucide-react'
 import { useStore } from '../state'
 
@@ -16,7 +16,7 @@ export function Sheet({
   const { close } = useStore()
   const ref = useRef<HTMLDialogElement>(null)
   const label = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
     el?.showModal()
     return () => el?.close()

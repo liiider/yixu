@@ -1,4 +1,5 @@
 import { BriefcaseBusiness, NotebookText, Shirt, ShoppingBag, UserRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { initialData, localDate } from './domain/defaults'
 import { pages } from './domain/schema'
 import { Provider, useController, useStore } from './state'
@@ -96,6 +97,41 @@ export function App() {
   const store = useController()
   const { page, go, ready, ctx, open, warning, toast, panel, undo, canUndo } = store
   const Section = sections[page]
+  const [offline, setOffline] = useState(() => navigator.onLine === false)
+  useEffect(() => {
+    const lost = () => setOffline(true)
+    const restored = () => setOffline(false)
+    window.addEventListener('offline', lost)
+    window.addEventListener('online', restored)
+    return () => {
+      window.removeEventListener('offline', lost)
+      window.removeEventListener('online', restored)
+    }
+  }, [])
+  useEffect(() => {
+    if (!canUndo || panel || !ready) return
+    function shortcut(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        e.altKey ||
+        e.shiftKey ||
+        !(e.ctrlKey || e.metaKey) ||
+        e.key.toLowerCase() !== 'z'
+      )
+        return
+      if (
+        e.target instanceof Element &&
+        e.target.closest('input, textarea, select, [contenteditable],dialog')
+      )
+        return
+      e.preventDefault()
+      undo()
+    }
+    document.addEventListener('keydown', shortcut)
+    return () => document.removeEventListener('keydown', shortcut)
+  }, [canUndo, panel, ready, undo])
   return (
     <Provider value={store}>
       <div className="sr">
@@ -105,6 +141,11 @@ export function App() {
         <header className="topbar">
           <button className="brand" type="button" onClick={() => go('今日')}>
             衣序
+            {offline && (
+              <small className="offline" title="断网时仍可查看和编辑本机衣橱" aria-live="polite">
+                离线
+              </small>
+            )}
           </button>
           <button
             className="weather"
@@ -140,6 +181,14 @@ export function App() {
         {warning && (
           <div className="warning" role="alert">
             {warning}
+            <button
+              className="link"
+              type="button"
+              disabled={store.saving || !ready}
+              onClick={store.retryStorage}
+            >
+              {store.persistent ? '重试保存' : '重试读取'}
+            </button>
           </div>
         )}
         <Section />

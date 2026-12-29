@@ -86,6 +86,28 @@ try {
       await item.waitFor({ timeout: 5000 })
     }
     await scan()
+    await page.getByText('离线', { exact: true }).waitFor()
+    const add = page.getByRole('button', { name: '添加单品', exact: true })
+    await add.focus()
+    await page.keyboard.press('Enter')
+    await dialog.waitFor()
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    assert.ok(await add.evaluate((el) => el === document.activeElement))
+    await add.click()
+    await dialog.getByLabel('描述这件衣服').fill('天蓝衬衫 M码 399元')
+    await dialog.getByRole('button', { name: '本机整理' }).click()
+    await dialog.getByRole('button', { name: '暂存文字，稍后继续' }).click()
+    const saved = await page.reload()
+    assert.equal(saved?.fromServiceWorker(), true)
+    await page.getByRole('button', { name: /继续整理.*衬衫/ }).click()
+    assert.equal(await dialog.getByLabel('标码', { exact: true }).inputValue(), 'M')
+    await dialog.getByRole('button', { name: '我有这件，确认入橱' }).click()
+    await page.getByText('2 件单品', { exact: true }).waitFor()
+    await page.locator('[data-saving=false]').waitFor()
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('yixu:entry-v1')), null)
+    await page.keyboard.press('Control+z')
+    await page.getByText('1 件单品', { exact: true }).waitFor()
     const paths = await page.evaluate(async () => {
       const cache = await caches.open('yixu-ocr-v7')
       return (await cache.keys()).map((req) => new URL(req.url).pathname).sort()
@@ -97,6 +119,7 @@ try {
       '/ocr-v7/worker.js',
     ])
     await context.setOffline(false)
+    await page.getByText('离线', { exact: true }).waitFor({ state: 'hidden' })
     const client = await context.newCDPSession(page)
     const { manifest, errors: manifestErrors } = await client.send('Page.getAppManifest')
     assert.deepEqual(manifestErrors, [])
@@ -108,7 +131,9 @@ try {
     assert.deepEqual(installabilityErrors, [])
 
     assert.deepEqual(errors, [])
-    console.log(`${channel}: installability, 5 offline reloads, online and offline OCR passed`)
+    console.log(
+      `${channel}: installability, 6 offline reloads, draft, focus, undo, online and offline OCR passed`,
+    )
   } finally {
     await context.close()
   }

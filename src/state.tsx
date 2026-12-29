@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   type ReactNode,
   useContext,
   useEffect,
@@ -12,6 +13,7 @@ import { choose, reconcile } from './domain/outfit'
 import type { Context, Data, Item, Look, Page, Purchase, Trip } from './domain/schema'
 import { onTrip, tripContext } from './domain/travel'
 import { readLocal, writeLocal } from './services/persistence'
+import { startDraft, clearDraft, readDraft } from './services/draft'
 import { getWeather } from './services/weather'
 
 export type Panel =
@@ -62,7 +64,9 @@ export function transition(s: Session, delta: Partial<Session>): Session {
 
 export function useController() {
   const [view, setView] = useState<View>(() => ({ current: createSession() }))
-  const [page, setPage] = useState<Page>('今日')
+  const [draft, setDraft] = useState(() => readDraft())
+  const pendingEntry = useRef<Item | undefined>(undefined)
+  const [page, setPage] = useState<Page>(draft ? '衣橱' : '今日')
   const [panel, setPanel] = useState<Panel>()
   const [ready, setReady] = useState(false)
   const [persistent, setPersistent] = useState(false)
@@ -74,6 +78,8 @@ export function useController() {
   const [revision, setRevision] = useState(0)
   const lastDay = useRef(localDate())
   const saved = useRef<Data | undefined>(undefined)
+  const initial = useRef(view.current.data)
+  const [loadAttempt, retryLoad] = useState(0)
   const { current: s } = view
   const weather = s.data.weather
   useEffect(() => {
@@ -138,7 +144,18 @@ export function useController() {
         if (data) {
           saved.current = data
           setView({ current: createSession(data) })
+          if (loadAttempt > 0) {
+            setModel(false)
+            setMessages([])
+            setToast(undefined)
+          }
+          const entry = readDraft()
+          if (entry && data.items.some((i) => i.id === entry.id)) {
+            clearDraft()
+            setDraft(undefined)
+          }
         }
+        setWarning('')
         setPersistent(true)
       })
       .catch(() => {
@@ -150,22 +167,62 @@ export function useController() {
     return () => {
       active = false
     }
+  }, [loadAttempt])
+  const persist = useCallback((data: Data) => {
+    saved.current = data
+    setSaving(true)
+    writeLocal(data)
+      .then(() => {
+        if (pendingEntry.current && data.items.includes(pendingEntry.current)) {
+          pendingEntry.current = undefined
+          clearDraft()
+          setDraft(undefined)
+        }
+        if (saved.current === data) setWarning('')
+      })
+      .catch(() => {
+        if (saved.current === data) setWarning('本次修改还没存好，请检查浏览器存储空间。')
+      })
+      .finally(() => {
+        if (saved.current === data) setSaving(false)
+      })
   }, [])
   useLayoutEffect(() => {
     if (!ready || !persistent || saved.current === s.data) return
-    saved.current = s.data
-    setSaving(true)
-    writeLocal(s.data)
-      .then(() => {
-        if (saved.current === s.data) setWarning('')
-      })
-      .catch(() => {
-        if (saved.current === s.data) setWarning('本次修改未能存到本机，请检查浏览器存储空间。')
-      })
-      .finally(() => {
-        if (saved.current === s.data) setSaving(false)
-      })
-  }, [ready, persistent, s.data])
+    persist(s.data)
+  }, [ready, persistent, s.data, persist])
+  function retryStorage() {
+    if (saving || !ready) return
+    if (persistent) return persist(s.data)
+    const retry = () => {
+      setReady(false)
+      retryLoad((n) => n + 1)
+    }
+    if (s.data === initial.current) return retry()
+    setPanel({
+      type: 'confirm',
+      title: '重新读取本机资料',
+      body: '如果找回了原存档，将用它替换本次临时修改。取消可以继续保留当前画面。',
+      action: '重新读取',
+      confirm: retry,
+    })
+  }
+  function forgetDraft() {
+    pendingEntry.current = undefined
+    const ok = clearDraft()
+    setDraft(undefined)
+    if (!ok) notify('浏览器限制了暂存操作，关闭标签页可清除。')
+  }
+  function keepDraft(item: Item) {
+    const value = startDraft(item)
+    if (!value) return false
+    pendingEntry.current = undefined
+    setDraft(value)
+    setPanel(undefined)
+    setPage('衣橱')
+    notify('已暂存单品文字，今天可在本标签页继续')
+    return true
+  }
   useEffect(() => {
     if (!toast) return
     const id = setTimeout(() => setToast(undefined), toast.undo ? 5500 : 3500)
@@ -176,6 +233,9 @@ export function useController() {
       const today = localDate()
       if (today === lastDay.current) return
       lastDay.current = today
+      clearDraft()
+      setDraft(undefined)
+      setMessages([])
       setView((old) => ({
         current: { ...createSession(old.current.data, today), purchase: old.current.purchase },
       }))
@@ -249,6 +309,7 @@ export function useController() {
     go('今日')
   }
   function replace(data: Data) {
+    forgetDraft()
     setView({ current: createSession(data) })
     setMessages([])
     setRevision((n) => n + 1)
@@ -263,6 +324,14 @@ export function useController() {
     panel,
     ready,
     saving,
+    persistent,
+    retryStorage,
+    draft: pendingEntry.current && s.data.items.includes(pendingEntry.current) ? undefined : draft,
+    confirmDraft: (entry: Item | undefined) => {
+      pendingEntry.current = entry
+    },
+    keepDraft,
+    forgetDraft,
     warning,
     toast,
     notify,
