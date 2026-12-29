@@ -21,6 +21,7 @@ export function Travel() {
     }
   }, [trip])
   const result = plan(data, trip)
+  const outstanding = result.list.filter((i) => !trip.packed.includes(i.id))
   const today = localDate()
   const last = addDays(trip.start, trip.days.length - 1)
   const ended = today > last
@@ -68,16 +69,27 @@ export function Travel() {
         matched++
         return { ...d, source: '预报' as const, updated: w.updated, temp: w.temp, rain: w.rain }
       })
-      if (matched) update({ trip: { ...current, days } })
+      const revised = { ...current, days }
+      const before = plan(data, current).list
+      const added = matched
+        ? plan(data, revised).list.filter(
+            (i) => !current.packed.includes(i.id) && !before.some((old) => old.id === i.id),
+          )
+        : []
+      if (matched) update({ trip: revised }, '已按新预报重排衣物', true)
       show(
         matched
-          ? `已更新 ${matched} 天，未覆盖的日期可手动填写。`
+          ? [
+              `已更新 ${matched} 天。`,
+              added.length ? `别忘了再带上${added.map((i) => i.name).join('、')}。` : '',
+              matched < days.length ? '未覆盖日期等临近再确认。' : '',
+            ].join('')
           : current.days.some((_, i) => list.some((w) => w.date === addDays(current.start, i)))
             ? '已保留刚刚手动修改的天气。'
             : '行程超出可用预报范围，待临近确认。',
       )
     } catch {
-      show('没有取得预报，仍可逐日手填天气。')
+      show('暂时没取到新预报。原来的安排还在，稍后可以再试。')
     } finally {
       busy(false)
     }
@@ -131,7 +143,17 @@ export function Travel() {
   }
   function leave() {
     const index = result.days.findIndex((d) => d.ctx.date === today)
-    if (index < 0 || !trip.city.trim() || !trip.packed.length) {
+    if (
+      index < 0 ||
+      !trip.city.trim() ||
+      !data.items.some(
+        (i) =>
+          trip.packed.includes(i.id) &&
+          i.status === '可穿' &&
+          !data.profile.excluded.includes(i.category) &&
+          !trip.omitted.includes(i.id),
+      )
+    ) {
       show('请在行程日期内，确认目的地与已带的衣物。')
       return
     }
@@ -251,8 +273,10 @@ export function Travel() {
                   {dayLabel(ctx.date)}　{ctx.scene}
                 </h3>
                 <small>
-                  {trip.days[i].source === '待确认'
-                    ? '天气待确认'
+                  {trip.days[i].temp === undefined
+                    ? ctx.rain
+                      ? '有雨雪 · 气温待确认'
+                      : '天气待确认'
                     : (trip.days[i].temp ?? '—') +
                       ' °C · ' +
                       (ctx.rain ? '有雨雪' : '无雨雪') +
@@ -326,6 +350,20 @@ export function Travel() {
           </div>
           {group('出发当天穿', result.worn)}
           {group('装进行李箱', result.luggage)}
+          {!!outstanding.length && !active && !ended && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                set(
+                  { packed: [...new Set([...trip.packed, ...outstanding.map((i) => i.id)])] },
+                  '清单上的衣物已全部确认',
+                )
+              }}
+            >
+              已带齐清单上的 {result.list.length} 件
+            </button>
+          )}
           <div className="pair">
             <NumberField
               label="贴身换洗（套）"

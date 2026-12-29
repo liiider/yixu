@@ -161,7 +161,7 @@ export function ItemEditor({
       close()
       return
     }
-    open({ type: 'edit', item: items[0], remaining: items.slice(1) })
+    open({ type: 'edit', item: items[0], remaining: items.slice(1), target: pack ? 'travel' : undefined })
   }
   function save(merge?: Item) {
     if (busy) return
@@ -207,7 +207,8 @@ export function ItemEditor({
     else if (target === 'brand') open({ type: 'inspiration', brand: true })
     else close()
   }
-  if (batch) return <BatchReview items={batch} review={review} back={() => reviewAll(undefined)} />
+  if (batch)
+    return <BatchReview items={batch} pack={pack} review={review} back={() => reviewAll(undefined)} />
   return (
     <Sheet
       title={existing ? '编辑单品' : reference ? '添加合身参照' : '添加单品'}
@@ -288,7 +289,9 @@ export function ItemEditor({
           official={official}
           onBusy={wait}
           onPreview={showPreview}
-          onBatch={existing || target || reference || remaining ? undefined : reviewAll}
+          onBatch={
+            existing || (target && target !== 'travel') || reference || remaining ? undefined : reviewAll
+          }
         />
         {item.name && !matches.length && <MethodQuestion item={item} setItem={setItem} />}
         <details open={existing && reference ? true : undefined}>

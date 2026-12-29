@@ -23,6 +23,7 @@ async function readLocal(count) {
     const data = await new Promise((resolve) => {
       read.onsuccess = () => resolve(read.result)
     })
+    if (count === 'trip') return !!data?.trip
     return count === undefined ? data : data?.items.length === count
   } finally {
     db.close()
@@ -77,8 +78,13 @@ async function fixtures(browser) {
       mimeType: 'image/png',
     })
   }
+  await scene.setContent(`<style>main{background:white;padding:46px;font:42px/1.9 'Microsoft YaHei',sans-serif}</style><main>
+    <div>目的地 杭州</div><div>2027年1月3日</div><div>三天两晚</div>
+    <div>第一天 见客户</div><div>第二天 步行</div><div>第三天 聚餐</div><div>只带一双鞋</div>
+  </main>`)
+  const itinerary = await scene.locator('main').screenshot()
   await scene.close()
-  return { listing, garment, album }
+  return { listing, garment, album, itinerary }
 }
 async function multiPhoto(browser, album) {
   const page = await browser.newPage({
@@ -277,6 +283,35 @@ async function run(browser, width, height, sample) {
     await button(sheet, '围绕它搭配').click()
     await page.getByRole('region', { name: '单品组合' }).waitFor()
     await shot('outfit')
+    if (width === 390) {
+      await button(nav, '旅行').click()
+      await page
+        .getByLabel('选择行程截图')
+        .setInputFiles({ buffer: sample.itinerary, name: 'itinerary.png', mimeType: 'image/png' })
+      await button(page, '在本机读行程').click()
+      const apply = button(page, '按这个安排行李')
+      await apply.waitFor({ timeout: 50000 })
+      assert.equal((await stored(page))?.trip, undefined)
+      await shot('itinerary')
+      await apply.click()
+      await page.waitForFunction(readLocal, 'trip')
+      const route = (await stored(page)).trip
+      console.log(
+        'Local itinerary',
+        route.city,
+        route.start,
+        route.days.map((d) => d.scene),
+        route.oneShoe,
+      )
+      assert.equal(route.city, '杭州')
+      assert.equal(route.start, '2027-01-03')
+      assert.deepEqual(
+        route.days.map((d) => d.scene),
+        ['见客', '步行', '聚餐'],
+      )
+      assert.equal(route.oneShoe, true)
+      assert.deepEqual(route.packed, [])
+    }
     assert.deepEqual(errors, [])
     assert.deepEqual(sent, [['POST', '127.0.0.1', '/api/product']])
     console.log(

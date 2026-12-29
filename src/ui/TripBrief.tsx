@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, ImagePlus, Sparkles } from 'lucide-react'
 import { addDays, dayLabel, localDate } from '../domain/defaults'
-import { planDraft, readItinerary } from '../domain/itinerary'
-import type { Trip } from '../domain/schema'
+import { planDraft, readItinerary, readTripScreenshot } from '../domain/itinerary'
+import { scenes, type Trip } from '../domain/schema'
 import { request, useCapabilities } from '../services/api'
 import { preparePhoto } from '../services/photo'
 import { itinerarySchema, type Itinerary } from '../services/vision'
-import { Field, Text, Segment } from './controls'
+import { Field, Text, Segment, Choice, Check } from './controls'
 
 export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => void }) {
   const caps = useCapabilities()
   const [text, setText] = useState('')
   const [image, setImage] = useState('')
   const [busy, wait] = useState(false)
+  const [progress, report] = useState<number>()
   const [error, fail] = useState('')
   const [info, propose] = useState<Itinerary>()
   const [missing, setMissing] = useState({ city: false, start: false, days: false })
@@ -46,6 +47,30 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
       fail('图片没读清，试试换一张 JPG、PNG 或 WebP 截图。')
     } finally {
       wait(false)
+    }
+  }
+  async function scan() {
+    if (!image || busy) return
+    const controller = new AbortController()
+    latest.current = controller
+    report(0)
+    wait(true)
+    fail('')
+    try {
+      const { readImageText } = await import('../services/ocr')
+      const raw = await readImageText(image, controller.signal, report)
+      const found = raw && readTripScreenshot(raw, today)
+      if (!controller.signal.aborted) {
+        if (found) preview(found)
+        else fail('没有读清一至三天的行程。试试只截取城市和日期，或移除截图，用一句话告诉我。')
+      }
+    } catch {
+      if (!controller.signal.aborted) fail('本机暂时没读出行程，截图还在。可以再试一次，或换成文字。')
+    } finally {
+      if (!controller.signal.aborted) {
+        report(undefined)
+        wait(false)
+      }
     }
   }
   async function online() {
@@ -117,6 +142,63 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
             )
             .join(' · ')}
         </p>
+        <details>
+          <summary>调整这份草稿</summary>
+          <div className="stack tight">
+            {!missing.city && (
+              <Text
+                label="确认目的地"
+                value={draft.city}
+                limit={40}
+                onChange={(city) => propose({ ...info, city })}
+              />
+            )}
+            {!missing.start && (
+              <Text
+                type="date"
+                label="确认出发日期"
+                value={draft.start}
+                onChange={(start) => start && propose({ ...info, start })}
+              />
+            )}
+            {!missing.days && (
+              <Segment
+                label="确认天数"
+                options={['1 天', '2 天', '3 天']}
+                value={`${draft.days.length} 天`}
+                onChange={(n) =>
+                  propose({
+                    ...info,
+                    days: Array.from({ length: Number(n[0]) }, (_, i) => info.days?.[i] ?? {}),
+                  })
+                }
+              />
+            )}
+            {draft.days.map((day, i) => (
+              <Choice
+                key={addDays(draft.start, i)}
+                label={`第${i + 1}天活动`}
+                options={scenes}
+                value={day.scene}
+                onChange={(scene) =>
+                  propose({
+                    ...info,
+                    days: draft.days.map((_, n) =>
+                      n === i
+                        ? { ...info.days?.[n], scene, walk: scene === '步行' }
+                        : (info.days?.[n] ?? {}),
+                    ),
+                  })
+                }
+              />
+            ))}
+            <Check
+              label="这趟只带一双鞋"
+              checked={draft.oneShoe}
+              onChange={(oneShoe) => propose({ ...info, oneShoe })}
+            />
+          </div>
+        </details>
         <small>
           {draft.oneShoe ? '只带一双鞋。' : ''}活动没提到的日子先按休闲安排，可以逐日调整。
           {trip.packed.length > 0 ? '保留你已经勾选的行李。' : ''}
@@ -165,49 +247,55 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
           <ArrowUp />
         </button>
       </div>
-      {caps?.assistant && (
-        <div className="stack tight">
-          <input
-            type="file"
-            accept="image/jpeg,image/webp,image/png"
-            ref={file}
-            hidden
-            aria-label="选择行程截图"
-            onChange={(e) => {
-              void pick(e.target.files?.[0])
-              e.target.value = ''
-            }}
-          />
-          {image && (
-            <div className="evidence-preview">
-              <img src={image} alt="行程截图预览" />
-            </div>
-          )}
-          <div className="row">
-            <button
-              className="link"
-              type="button"
-              disabled={busy}
-              onClick={() => (image ? reset() : file.current?.click())}
-            >
-              <ImagePlus />
-              {image ? '移除截图' : '用行程截图'}
-            </button>
-            {(image || text.trim()) && (
-              <button className="btn" type="button" disabled={busy} onClick={online}>
-                <Sparkles />
-                {busy ? '整理中…' : image ? '同意并识别截图' : '发给 AI 整理'}
-              </button>
-            )}
+      <div className="stack tight">
+        <input
+          type="file"
+          accept="image/jpeg,image/webp,image/png"
+          ref={file}
+          hidden
+          aria-label="选择行程截图"
+          onChange={(e) => {
+            void pick(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        {image && (
+          <div className="evidence-preview">
+            <img src={image} alt="行程截图预览" />
           </div>
-          {(image || text.trim()) && (
-            <small>
-              仅在同意后把{image ? '截图' : '这句话'}和今天的日期发给 {caps.provider}。
-              {image ? '请先遮住姓名、订单号和证件。原图不会存进行程。' : ''}
-            </small>
+        )}
+        <div className="row">
+          <button
+            className="link"
+            type="button"
+            disabled={busy}
+            onClick={() => (image ? reset() : file.current?.click())}
+          >
+            <ImagePlus />
+            {image ? '移除截图' : '用行程截图'}
+          </button>
+          {image && (
+            <button type="button" className="btn" disabled={busy} onClick={scan}>
+              {progress === undefined ? '在本机读行程' : `本机识别 ${progress}%`}
+            </button>
+          )}
+          {caps?.assistant && (image || text.trim()) && (
+            <button className="btn" type="button" disabled={busy} onClick={online}>
+              <Sparkles />
+              {busy && progress === undefined ? '整理中…' : image ? '同意并识别截图' : '发给 AI 整理'}
+            </button>
           )}
         </div>
-      )}
+        {image && (
+          <small>本机识别不会上传截图。首次使用需要联网加载文字识别组件，原图和全文不会存进行程。</small>
+        )}
+        {caps?.assistant && (image || text.trim()) && (
+          <small>
+            仅在同意后把{image ? '截图' : '这句话'}和今天的日期发给 {caps.provider}。
+            {image ? '请先遮住姓名、订单号和证件。原图不会存进行程。' : ''}
+          </small>
+        )}
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}

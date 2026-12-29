@@ -10,14 +10,16 @@ import { Garment } from './art'
 
 export function BatchReview({
   items,
+  pack = false,
   review,
   back,
 }: {
   items: BatchPiece[]
+  pack?: boolean
   review: (items: Item[]) => void
   back: () => void
 }) {
-  const { data, update, close } = useStore()
+  const { data, trip, update, close } = useStore()
   const [drafts, change] = useState(items)
   const [excluded, exclude] = useState<number[]>([])
   const [selected, select] = useState<number>()
@@ -51,7 +53,14 @@ export function BatchReview({
       (acc, { item }) => saveItem(acc, { ...item, source: { ...item.source, verified: true } }),
       data,
     )
-    update({ data: next }, `已加入 ${chosen.length} 件单品`, true)
+    const route = pack
+      ? { ...trip, packed: [...new Set([...trip.packed, ...chosen.map((r) => r.item.id)])] }
+      : undefined
+    update(
+      { data: next, trip: route },
+      pack ? '已加入衣橱并标为已带上' : `已加入 ${chosen.length} 件单品`,
+      true,
+    )
     close()
   }
   const reviewable = rows.filter((row) => !row.uncertain && !excluded.includes(row.index))
@@ -60,12 +69,15 @@ export function BatchReview({
       title="确认衣物"
       footer={
         <button type="button" className="btn primary" disabled={!chosen.length || full} onClick={save}>
-          确认拥有并加入 {chosen.length} 件
+          {pack ? '确认拥有并带上' : '确认拥有并加入'} {chosen.length} 件
         </button>
       }
     >
       <section className="stack tight batch-review">
-        <h3>哪些是你有的？</h3>
+        <h3>{pack ? '这趟带上了哪些？' : '哪些是你有的？'}</h3>
+        {pack && (
+          <small>勾选后会同时加入衣橱和已带清单。已有的单品可在「核对额外带上的衣物」中勾选。</small>
+        )}
         {!!pictures.length && (
           <Check label="将预览小图一起保存，请先检查人像和隐私" checked={savePictures} onChange={include} />
         )}

@@ -14,7 +14,7 @@ export function tripContext(trip: Trip, index: number): Context {
     scene: day.scene,
     walk: day.walk || day.scene === '步行',
     temp: day.temp ?? 18,
-    source: day.source === '待确认' ? '示例' : day.source,
+    source: day.source === '待确认' || day.temp === undefined ? '示例' : day.source,
     updated: day.updated,
     cold: false,
     travel: true,
@@ -51,11 +51,12 @@ export function plan(data: Data, trip: Trip): Plan {
     contexts.reduce((sum, c) => sum + rank(shoe, wardrobe, c), 0) +
     (walk && shoe.walk ? 90 : 0) +
     (formal && shoe.scenes.includes('见客') ? 100 : 0)
-  const pair = trip.oneShoe
-    ? available(wardrobe, contexts[0])
-        .filter((i) => i.category === '鞋履')
-        .sort((a, b) => score(b) - score(a))[0]
-    : undefined
+  const shoes = trip.oneShoe ? available(wardrobe, contexts[0]).filter((i) => i.category === '鞋履') : []
+  const covers = (shoe: Item, c: Context) =>
+    inScene(shoe, c.scene) && (!c.walk || shoe.walk) && (c.scene !== '见客' || shoe.scenes.includes('见客'))
+  const pair = shoes
+    .map((item) => ({ item, days: contexts.filter((c) => covers(item, c)).length, value: score(item) }))
+    .sort((a, b) => b.days - a.days || b.value - a.value)[0]?.item
   for (const { i } of order) {
     const ctx = contexts[i]
     const prefer = [...reused.values()].filter(
@@ -77,11 +78,19 @@ export function plan(data: Data, trip: Trip): Plan {
     const checks = checkLook(wardrobe, ctx, look)
     const issues = [...checks.issues]
     if (checks.missing.length) issues.push(`缺少${checks.missing.join('、')}`)
-    if (trip.days[i].source === '待确认') issues.push('天气待临近确认')
-    if (pair && ((ctx.walk && !pair.walk) || (ctx.scene === '见客' && !pair.scenes.includes('见客')))) {
+    if (trip.days[i].source === '待确认' || trip.days[i].temp === undefined) issues.push('天气待临近确认')
+    if (pair && !covers(pair, ctx)) {
       issues.push('一双鞋无法兼顾着装和步行，可放宽限制')
     }
     days[i] = { ctx, look, issues }
+  }
+  const used = new Set<string>()
+  for (const day of days) {
+    for (const piece of day.look.pieces) {
+      if (piece.category !== '上装' && piece.category !== '连体装') continue
+      if (used.has(piece.id)) day.issues.push(`「${piece.name}」要再穿一天，记得留出换洗时间`)
+      used.add(piece.id)
+    }
   }
   const list = [...new Map(days.flatMap((day) => day.look.pieces).map((i) => [i.id, i])).values()]
   const worn = days[0].look.pieces

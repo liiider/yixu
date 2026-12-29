@@ -9,6 +9,11 @@ export async function readScreenshot(
   progress: (p: number) => void,
   proof = false,
 ) {
+  const text = await readImageText(image, signal, progress)
+  return text ? parseListing(text, proof) : undefined
+}
+
+export async function readImageText(image: string, signal: AbortSignal, progress: (p: number) => void) {
   if (!photoSchema.safeParse(image).success || typeof Worker === 'undefined')
     throw new Error('本机暂时无法读图。')
   signal.throwIfAborted()
@@ -49,7 +54,7 @@ export async function readScreenshot(
     const result = await Promise.race([reader.recognize(image), interrupted])
     cancelled.throwIfAborted()
     if (result.data.confidence < 35) return
-    return parseListing(result.data.text, proof)
+    return result.data.text.slice(0, 4000)
   } finally {
     end()
     await reader?.terminate()

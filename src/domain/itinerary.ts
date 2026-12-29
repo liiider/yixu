@@ -73,6 +73,60 @@ export function readItinerary(raw: string, today = localDate()): Itinerary | und
   return itinerarySchema.safeParse({ city, start, oneShoe, days }).data
 }
 
+// Only return recognized itinerary fields. Never put raw OCR, names, order numbers or addresses in a draft.
+export function readTripScreenshot(raw: string, today = localDate()): Itinerary | undefined {
+  const lines = raw
+    .slice(0, 4000)
+    .normalize('NFKC')
+    .split(/[\r\n]+/)
+    .map((s) => s.replace(/\s/g, ''))
+    .filter(
+      (s) =>
+        s &&
+        !/乘客|旅客|乘机人|姓名|联系人|电话|手机|证件|身份证|护照|订单|取票|座位|地址|房号|预订人|发票|付款|下单|邮箱|@|\d{7,}/.test(
+          s,
+        ),
+    )
+  const text = lines.join(',').replace(/day([1-9])/gi, '第$1天')
+  if (!text) return
+  const places = new Set<string>()
+  for (const line of lines) {
+    const picked = line.match(
+      /(?:目的地|到达城市|抵达城市|入住城市|→|->|前往|飞往)[:：]?([\u4e00-\u9fff]{2,8}?)(?:市|站|机场|出差|旅行|之行|[，,|·\d]|$)/,
+    )?.[1]
+    if (picked) places.add(picked)
+  }
+  const interval = text.match(
+    /(?<!\d)((?:\d{4}[年./-])?\d{1,2}[月./-]\d{1,2}[日号]?)(?:至|到|~|—|–|-)((?:\d{4}[年./-])?(?:\d{1,2}[月./-])?\d{1,2}[日号]?)(?!\d)/,
+  )
+  let duration: number | undefined
+  if (interval) {
+    const date = startDate(interval[1].replace(/\./g, '-'), today)
+    if (!date) return
+    const last = interval[2].replace(/\./g, '-')
+    const end = /^\d{1,2}[日号]?$/.test(last)
+      ? date.slice(0, 8) + last.replace(/[日号]/g, '').padStart(2, '0')
+      : startDate(last, date)
+    if (
+      !end ||
+      !itinerarySchema.safeParse({ start: date }).success ||
+      !itinerarySchema.safeParse({ start: end }).success
+    )
+      return
+    duration = [1, 2, 3].find((n) => addDays(date, n - 1) === end)
+    if (!duration) return
+  }
+  const days = [...text.matchAll(/第([一二三四五六七八九十1-9])天/g)].map((m) => numberOf(m[1]))
+  const explicit = text.match(/(?<!第|最后)(\d+|[一二两三四五六七八九十])天/)?.[1]
+  if (explicit && duration && numberOf(explicit) !== duration) return
+  if (!duration && days.length > 1 && days.includes(1)) duration = Math.max(...days)
+  const body = text.replace(/(\d)\.(?=\d)/g, '$1-')
+  const parsed = readItinerary(duration && !explicit ? `${String(duration)}天,${body}` : body, today)
+  const city = places.size === 1 ? [...places][0] : places.size > 1 ? undefined : parsed?.city
+  if (!parsed && (!city || interval || days.length || explicit || /\d+[月/-]\d/.test(text))) return
+  if (!city && !parsed?.start && !parsed?.days) return
+  return itinerarySchema.safeParse({ ...parsed, city }).data
+}
 export function planDraft(info: Itinerary, trip: Trip): Trip {
   const city = info.city ?? trip.city
   const start = info.start ?? trip.start
