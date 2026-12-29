@@ -1,5 +1,7 @@
 # 衣序 Yixu
 
+作者 [liiider](https://github.com/liiider) · [原始仓库](https://github.com/liiider/yixu) · [MIT](LICENSE)
+
 **AI 个人穿搭管家** · [阅读首版产品需求文档](docs/PRD.md)
 
 衣序面向日常通勤、社交和旅行的人。它从用户已经拥有的衣服出发，结合身体尺寸、合身偏好、天气和行程，帮助用户解决三个问题。
@@ -132,3 +134,7 @@ React 19、严格类型 TypeScript 和 Vite 8 负责交互与构建。CSS 容器
 - [购买判断](docs/PRD.md#shopping)
 - [旅行穿搭](docs/PRD.md#travel)
 - [验收场景](docs/PRD.md#acceptance)
+
+## 代码许可
+
+衣序的原创代码采用 [MIT 许可证](LICENSE)。产品文档、品牌标识、截图和 `public/looks/` 中的示例图不在代码授权范围内。商品图片、品牌图册和第三方依赖遵循各自的许可，详见[素材来源说明](docs/ASSETS.md)。
