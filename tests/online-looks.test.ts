@@ -1,4 +1,4 @@
-import { createServer } from 'node:http'
+import { createServer, request } from 'node:http'
 import jpeg from 'jpeg-js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createApi, settings } from '../server/api'
@@ -35,7 +35,6 @@ const products = [1, 2].map((n) => ({
 const url = `https://www.weekday.com${products[0].url}`
 const pages = { props: { pageProps: { blocks: [{ listingPageData: { products } }] } } }
 const html = `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify(pages)}</script>`
-const realFetch = globalThis.fetch
 const agreement = { consent: true, mode: 'site' }
 const stop: (() => Promise<void>)[] = []
 afterEach(async () => {
@@ -83,11 +82,30 @@ async function boot(
     await new Promise<void>((resolve) => server.close(() => resolve()))
     await api.close()
   })
+  // Use HTTP directly for the ephemeral loopback port. The mocked fetch is
+  // reserved for outbound services, and some Windows test ports are Fetch-restricted.
   return (action: string, input?: unknown, headers: Record<string, string> = {}) =>
-    realFetch(`http://127.0.0.1:${address.port}/api/${action}`, {
-      method: input ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json', origin: 'https://closet.example', ...headers },
-      body: input ? JSON.stringify(input) : undefined,
+    new Promise<Response>((resolve, reject) => {
+      const req = request(
+        {
+          host: '127.0.0.1',
+          port: address.port,
+          path: `/api/${action}`,
+          method: input ? 'POST' : 'GET',
+          headers: { 'Content-Type': 'application/json', origin: 'https://closet.example', ...headers },
+        },
+        (res) => {
+          let body = ''
+          res.setEncoding('utf8')
+          res.on('data', (part) => {
+            body += part
+          })
+          res.on('error', reject)
+          res.on('end', () => resolve(new Response(body, { status: res.statusCode })))
+        },
+      )
+      req.on('error', reject)
+      req.end(input ? JSON.stringify(input) : undefined)
     })
 }
 

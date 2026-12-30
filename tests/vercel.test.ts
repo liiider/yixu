@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import ts from 'typescript'
 import { createApi } from '../server/api'
 
-test('托管函数转译后，整条本地依赖链都引用可供 Node 加载的 JS 文件', () => {
+test('托管函数转译后，Node 可加载整条本地依赖链中的 JS 和带类型声明的 JSON', () => {
   const config = ts.readConfigFile('tsconfig.json', ts.sys.readFile)
   const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, process.cwd())
   const pending = new Set([resolve('api/[endpoint].ts')])
@@ -14,8 +14,14 @@ test('托管函数转译后，整条本地依赖链都引用可供 Node 加载�
       fileName,
       compilerOptions: { ...options, noEmit: false },
     })
-    for (const { fileName: ref } of ts.preProcessFile(outputText).importedFiles) {
+    for (const { fileName: ref, pos } of ts.preProcessFile(outputText).importedFiles) {
       if (!ref.startsWith('.')) continue
+      if (ref.endsWith('.json')) {
+        const attributes = outputText.slice(pos + ref.length + 2)
+        expect(attributes, fileName).toMatch(/^\s*with\s*\{\s*type:\s*['"]json['"]\s*\}/)
+        expect(() => JSON.parse(readFileSync(resolve(dirname(fileName), ref), 'utf8'))).not.toThrow()
+        continue
+      }
       expect(ref, fileName).toMatch(/\.js$/)
       pending.add(resolve(dirname(fileName), `${ref.slice(0, -3)}.ts`))
     }

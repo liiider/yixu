@@ -4,9 +4,9 @@ import { relevance, type CatalogPiece } from './weekday.ts'
 import type { Features } from '../src/domain/looks.ts'
 import { ServiceError } from './remote.ts'
 
-// Public citations only: attribution, category, shade, listing, product URL path,
+// Public citations only: attribution, cut + category, shade, listing, product URL path,
 // then the flat and front view asset IDs. No copied photographs or model answers.
-function fromLinks([brand, kind, color, listing, path, flat, ...views]: string[]): CatalogPiece {
+function fromLinks([brand, name, color, listing, path, flat, ...views]: string[]): CatalogPiece {
   const domain = brand === 'COS' ? 'cos.com' : 'weekday.com'
   const root = `https://www.${domain}/en-ww/`
   const sku = path.match(/-(\d{10})\/?$/)?.[1]
@@ -16,17 +16,11 @@ function fromLinks([brand, kind, color, listing, path, flat, ...views]: string[]
     const hash = id.slice(1)
     return `https://media.${domain}/assets/00${id[0]}/${hash.slice(0, 2)}/${hash.slice(2, 4)}/${hash}_xxl-1.jpg?imwidth=768`
   }
-  const slug =
-    path
-      .split('/')
-      .find((s) => s.endsWith(sku))
-      ?.slice(0, -11)
-      .replaceAll('-', ' ') ?? ''
   return {
     sku,
     brand,
     color,
-    name: `${kind} · ${slug}`,
+    name,
     url: root + path,
     source: root + listing,
     flat: flat ? image(flat) : undefined,

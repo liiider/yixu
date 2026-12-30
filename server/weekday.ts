@@ -146,11 +146,11 @@ export function relevance(item: CatalogPiece, target: Features) {
   if (kind !== target.kind && !(generic && categoryFor[kind] === categoryFor[target.kind])) return -1
   const shade = shadeOf(item.color)
   if (target.color && !sameColor(target.color, shade)) return -1
-  const short = /cropped|boxy|bomber|short jacket/i.test(item.name)
-  const long = /longline|long jacket/i.test(item.name)
+  const short = /短款|cropped|boxy|bomber|short jacket/i.test(item.name)
+  const long = /长款|longline|long jacket/i.test(item.name)
   if ((target.length === '短' && long) || (target.length === '长' && short)) return -1
-  const loose = /loose|relaxed|oversized|wide|boxy/i.test(item.name)
-  const slim = /slim|skinny|fitted/i.test(item.name)
+  const loose = /宽松|loose|relaxed|oversized|wide|boxy/i.test(item.name)
+  const slim = /修身|slim|skinny|fitted/i.test(item.name)
   if ((target.shape === '宽松' && slim) || (target.shape === '修身' && loose)) return -1
   return (
     Number(shade === target.color) * 2 +

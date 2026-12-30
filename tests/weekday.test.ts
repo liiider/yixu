@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { createWeekday, parseWeekday, sourcePages, weekdayImage } from '../server/weekday'
+import { createWeekday, parseWeekday, relevance, sourcePages, weekdayImage } from '../server/weekday'
 import type { Features } from '../src/domain/looks'
 
 const phrase: Features = { kind: '夹克', color: '灰', length: '短', shape: '宽松' }
@@ -32,6 +32,14 @@ const html = (products: unknown[], more = false) =>
   `<script type="application/json" id="__NEXT_DATA__">${JSON.stringify({ props: { pageProps: { blocks: [{ listingPageData: { products, pagination: { limit: 40, offset: 0, totalProducts: more ? 52 : 30 } } }] } } })}</script>`
 const link = `https://www.weekday.com${item.url}/`
 afterEach(() => vi.unstubAllGlobals())
+it('索引保留商品页中的长短和版型，省略版型的商品网址不会改变排序', () => {
+  const row = parseWeekday(html([item]), listing).products[0]
+  const score = (name: string) => relevance({ ...row, name }, phrase)
+  expect(score('短款宽松夹克')).toBe(score('Oversized bomber jacket'))
+  expect(score('宽松夹克')).toBeGreaterThan(score('夹克'))
+  expect(score('修身夹克')).toBe(-1)
+  expect(score('长款夹克')).toBe(-1)
+})
 it('从类别生成检索范围，主路径不预写裤鞋搭配，只读取同一色号的正面造型图', () => {
   expect(sourcePages(phrase)).toContain(listing)
   expect(sourcePages(phrase).join('')).not.toMatch(/jeans|shoe/)
