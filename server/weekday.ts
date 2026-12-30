@@ -137,7 +137,7 @@ export function parseWeekday(html: string, source: string) {
   const p = rows.pagination
   return { products, more: !!p && p.offset + p.limit < p.totalProducts }
 }
-export type CatalogPiece = ReturnType<typeof parseWeekday>['products'][number]
+export type CatalogPiece = ReturnType<typeof parseWeekday>['products'][number] & { indexedAt?: string }
 
 export function relevance(item: CatalogPiece, target: Features) {
   const kind = kindOf(item.name)

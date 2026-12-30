@@ -14,6 +14,7 @@ import type { createProvider } from './ai.ts'
 import { createLookDiscovery, picture, reviewedPhoto, validatePiecePhoto } from './look-service.ts'
 import { ServiceError } from './remote.ts'
 import type { CatalogPiece } from './weekday.ts'
+import { hostedCatalog } from './hosted-catalog.ts'
 
 type Inspector = ReturnType<typeof createProvider>['inspectLooks']
 const catalogInput = z.union([querySchema, z.strictObject({ url: secureUrl })])
@@ -78,7 +79,7 @@ async function frameFor(choice: Choice) {
   return { failed }
 }
 
-export function createOnlineLooks(discovery = createLookDiscovery()) {
+export function createOnlineLooks(discovery = createLookDiscovery(hostedCatalog())) {
   async function catalog(input: unknown) {
     const value = catalogInput.parse(input)
     if ('url' in value) return discovery.product(value.url)

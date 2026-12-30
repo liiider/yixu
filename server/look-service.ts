@@ -212,7 +212,7 @@ export function createLookDiscovery(catalog = createCatalog()) {
       name: p.name,
       brand: p.brand,
       basis: 'structured',
-      checked: new Date().toISOString(),
+      checked: p.indexedAt ?? new Date().toISOString(),
       selected: 0,
       images: gallery,
       variants: [{ sku: p.sku, color: p.color, image: gallery[0], gallery }],
@@ -261,9 +261,17 @@ export function createLookDiscovery(catalog = createCatalog()) {
       sameColor(shadeOf(entry.color), query.features.color)
     if (regular.status === 'rejected' && !match) throw regular.reason
     const choices = match ? [entry, ...rows.filter((row) => row.url !== entry.url)] : rows
+    const indexed = choices.find((row) => row.indexedAt)?.indexedAt
     return {
-      choices: choices.map((candidate) => ({ candidate, official: candidate === entry && !!match })),
-      notice: linked.status === 'rejected' ? '没能重新核对该款官网图，以下仅作相似参考。' : undefined,
+      choices: choices.map((candidate) => ({
+        candidate,
+        official: !candidate.indexedAt && candidate === entry && !!match,
+      })),
+      notice: indexed
+        ? `品牌索引 · ${indexed.slice(0, 10)}`
+        : linked.status === 'rejected'
+          ? '没能重新核对该款官网图，以下仅作相似参考。'
+          : undefined,
     }
   }
   return { product, candidates }

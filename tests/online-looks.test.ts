@@ -174,3 +174,47 @@ it('只在启用的正式环境开放本站通道。未配置、显式关闭或�
   }
   expect(io).not.toHaveBeenCalled()
 })
+
+it('分类页临时不可读时，按特征检索最近的公开来源，取回原图才送审，不伪称实时同款', async () => {
+  const source =
+    'https://www.weekday.com/en-ww/p/women/jackets-and-coats/jackets/cropped-wool-blend-bomber-jacket-grey-melange-herringbone-1359862001/'
+  const counts = { images: 0, model: 0 }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: URL | string) => {
+      const target = new URL(input)
+      if (target.hostname === 'api.openai.com') {
+        counts.model++
+        return Response.json({ choices: [{ message: { content: JSON.stringify({ A: scene }) } }] })
+      }
+      if (target.hostname === 'media.weekday.com') {
+        counts.images++
+        return new Response(new Uint8Array(raw), { headers: { 'content-type': 'image/jpeg' } })
+      }
+      return new Response('', { status: 502 })
+    }),
+  )
+  const api = await boot()
+  const p = await (await api('look-catalog', { url: source })).json()
+  expect(p.preview).toBe(photo)
+  expect(p.variants[0].sku).toBe('1359862001')
+  const linked = { ...query, product: { url: source, sku: p.variants[0].sku, color: p.variants[0].color } }
+  const { ids, views, notice } = await (await api('look-catalog', linked)).json()
+  expect(ids.length).toBeGreaterThan(2)
+  expect(views[0][0]).toContain('media.weekday.com')
+  expect(notice).toMatch(/索引/)
+  const other = await (
+    await api('look-catalog', {
+      features: { ...query.features, kind: '牛仔裤', color: '蓝', length: '长' },
+    })
+  ).json()
+  expect(other.ids.length).toBeGreaterThan(0)
+  expect(other.ids.some((key: string) => ids.includes(key))).toBe(false)
+  expect(counts.model).toBe(0)
+  const checked = await (
+    await api('look-online', { ...agreement, action: 'review', query: linked, ids: ids.slice(0, 1) })
+  ).json()
+  expect(checked.photos[0]).toMatchObject({ official: false, sku: '1359862001', image: views[0][0] })
+  expect(counts.model).toBe(1)
+  expect(counts.images).toBeGreaterThanOrEqual(2)
+})

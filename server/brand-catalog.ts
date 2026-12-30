@@ -108,7 +108,7 @@ export function createCatalog() {
     }
     return (await load()).data
   }
-  async function product(input: string) {
+  async function product(input: string): Promise<CatalogPiece> {
     if (!input.startsWith(base)) return weekday.product(input)
     const match = input
       .slice(base.length)
@@ -122,7 +122,7 @@ export function createCatalog() {
     if (!selected || tones[colorFamily(shadeOf(selected.color))] !== tone) throw noVariant()
     return selected
   }
-  async function find(target: Features) {
+  async function find(target: Features): Promise<CatalogPiece[]> {
     const tone = tones[colorFamily(target.color)]
     if (categoryFor[target.kind] !== '外套' || !tone) return weekday.find(target)
     const pages = await Promise.allSettled([weekday.find(target), cos('men', tone), cos('women', tone)])
