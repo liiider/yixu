@@ -75,9 +75,7 @@ export function BatchReview({
     >
       <section className="stack tight batch-review">
         <h3>{pack ? '这趟带上了哪些？' : '哪些是你有的？'}</h3>
-        {pack && (
-          <small>勾选后会同时加入衣橱和已带清单。已有的单品可在「核对额外带上的衣物」中勾选。</small>
-        )}
+        {pack && <small>勾选后入橱并标为已带。旧衣请在「额外衣物」中勾选。</small>}
         {!!pictures.length && (
           <Check
             label={

@@ -9,6 +9,10 @@ import { changeSession, officialBase, personalRequest } from './personal-ai.ts'
 import { openStore, type StorageConfig } from './cloud-store.ts'
 import { authenticate } from './identity.ts'
 import { cloud } from './cloud.ts'
+import { createVision } from './look-vision.ts'
+import { createLookService } from './look-service.ts'
+import { querySchema } from '../src/domain/looks.ts'
+import { photoSchema, secureUrl } from '../src/domain/schema.ts'
 
 export interface Settings {
   cloud?: StorageConfig
@@ -17,11 +21,22 @@ export interface Settings {
   origin?: string
   vercel?: boolean
   ai?: ProviderSettings
+  visionPort?: number
 }
 export function settings(env: NodeJS.ProcessEnv): Settings {
   const custom = env.YIXU_AI_BASE_URL?.trim()
   const openAI = !custom && env.OPENAI_API_KEY?.trim()
+  const port = Number(env.YIXU_VISION_PORT)
   return {
+    visionPort:
+      env.YIXU_PERSONAL_LOOKS === '1' &&
+      !env.VERCEL_ENV &&
+      !env.YIXU_PUBLIC_ORIGIN &&
+      Number.isInteger(port) &&
+      port >= 1024 &&
+      port <= 65535
+        ? port
+        : undefined,
     cloud:
       env.VERCEL_ENV === 'production' && env.BLOB_STORE_ID?.trim()
         ? { blob: true }
@@ -70,6 +85,10 @@ async function body(req: IncomingMessage, limit: number) {
 
 export function createApi(config: Settings) {
   const provider = createProvider(config.ai ?? {})
+  const looks =
+    config.visionPort && !config.vercel && !config.origin
+      ? createLookService(createVision(config.visionPort))
+      : undefined
   let database: Promise<ReturnType<typeof vault>> | undefined
   let storage: ReturnType<typeof openStore> | undefined
   const traffic = new Map<string, { count: number; until: number }>()
@@ -97,13 +116,16 @@ export function createApi(config: Settings) {
     }
     const now = Date.now()
     if (traffic.size > 2048) for (const [key, value] of traffic) if (value.until <= now) traffic.delete(key)
-    const group = isAIAction(path)
-      ? 'model'
-      : path === 'cloud'
-        ? 'cloud'
-        : path === 'identity' || path === 'backup' || path === 'ai-session'
-          ? 'account'
-          : 'catalog'
+    const group =
+      isAIAction(path) || path === 'look-piece' || path === 'look-search'
+        ? 'model'
+        : path === 'look-review' || path === 'look-product'
+          ? 'looks'
+          : path === 'cloud'
+            ? 'cloud'
+            : path === 'identity' || path === 'backup' || path === 'ai-session'
+              ? 'account'
+              : 'catalog'
     const forwarded = config.vercel
       ? String(req.headers['x-vercel-forwarded-for'] ?? req.headers['x-forwarded-for'] ?? '')
           .split(',')[0]
@@ -113,7 +135,7 @@ export function createApi(config: Settings) {
     const entry = traffic.get(identifier)
     const rate = entry && entry.until > now ? entry : { count: 0, until: now + 60000 }
     rate.count++
-    const limits = { catalog: 90, account: 12, model: 10, cloud: 240 }
+    const limits = { catalog: 90, account: 12, model: 10, cloud: 240, looks: 36 }
     if (traffic.size > 4096 || rate.count > limits[group])
       throw new ServiceError(429, '访问频繁，请稍后再试。')
     traffic.set(identifier, rate)
@@ -124,6 +146,10 @@ export function createApi(config: Settings) {
       const url = new URL(req.url ?? '/', 'http://localhost')
       const path = url.pathname.replace(/^\/api\//, '')
       const origin = guard(req, path)
+      const localLooks =
+        looks && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
+          ? looks
+          : undefined
       if (path === 'capabilities' || path === 'library') {
         if (req.method !== 'GET') throw new ServiceError(405, '请求方式不支持。')
         if (path === 'capabilities')
@@ -132,12 +158,31 @@ export function createApi(config: Settings) {
             sync: !!config.sync,
             cloud: !!config.cloud,
             brand: !!process.env.YIXU_LOOKBOOK_URL,
+            localLooks: !!localLooks,
           })
         else send(res, 200, await getLibrary(url.searchParams.get('refresh') === '1'))
         return
       }
       if (req.method !== 'POST') throw new ServiceError(405, '请求方式不支持。')
-      if (path === 'identity' || path === 'cloud') {
+      if (['look-piece', 'look-review', 'look-search', 'look-product'].includes(path)) {
+        if (!localLooks) throw new ServiceError(503, '这里未启用本机视觉找图，仍可使用本机搭配。')
+        const input = await body(req, path === 'look-piece' ? 2_600_000 : 4096)
+        if (path === 'look-piece') {
+          const { photo } = z
+            .strictObject({
+              photo: photoSchema.regex(/^data:image\/jpeg;base64,\/9j/),
+              consent: z.literal(true),
+            })
+            .parse(input)
+          send(res, 200, await localLooks.recognize(photo))
+        } else if (path === 'look-review') {
+          const { id } = z.strictObject({ id: z.uuid() }).parse(input)
+          send(res, 200, await localLooks.review(id))
+        } else if (path === 'look-product') {
+          const { url } = z.strictObject({ url: secureUrl }).parse(input)
+          send(res, 200, await localLooks.product(url))
+        } else send(res, 200, await localLooks.search(querySchema.parse(input)))
+      } else if (path === 'identity' || path === 'cloud') {
         if (!config.cloud) throw new ServiceError(503, '当前站点未开启衣橱同步。')
         const input = await body(req, path === 'identity' ? 2048 : 4000000)
         storage ??= openStore(config.cloud)

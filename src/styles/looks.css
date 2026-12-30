@@ -1,0 +1,526 @@
+/* Personal lookbook. Keep the same portrait stage on wide displays. */
+.today {
+  position: relative;
+}
+.look-launch {
+  position: absolute;
+  inset: 24px calc(clamp(300px, 26%, 455px) + 24px) auto auto;
+  z-index: 1;
+}
+.sheet:has(.look-finder) {
+  width: min(100%, 464px);
+  margin: auto;
+  height: min(100dvh, 970px);
+  max-height: 100dvh;
+  border-radius: 0;
+  animation-name: reveal;
+}
+.sheet:has(.look-finder)::backdrop {
+  background: rgba(27, 28, 31, 0.44);
+  backdrop-filter: blur(9px);
+}
+.sheet-inner:has(.look-finder) {
+  max-height: 100%;
+}
+.sheet-inner:has(.look-finder) > header {
+  padding: calc(4px + env(safe-area-inset-top)) 20px 4px;
+  min-height: 54px;
+  border-bottom: 0;
+}
+.sheet-inner:has(.look-finder) > header h2 {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+.sheet-inner:has(.look-finder) > header button:first-child {
+  margin-left: -10px;
+}
+.sheet-body:has(.look-finder) {
+  padding: 0;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.look-finder {
+  height: 100%;
+  --gutter: 20px;
+  --tile: #f4f4f4;
+}
+.look-finder .icon {
+  width: 44px;
+  height: 44px;
+}
+.look-finder .icon svg {
+  width: 19px;
+  height: 19px;
+}
+.look-finder .link {
+  min-height: 42px;
+}
+.look-finder .btn {
+  min-height: 46px;
+}
+.look-finder [role="alert"] {
+  font-size: 13px;
+  color: #903122;
+}
+.look-input,
+.look-options {
+  padding: 8px var(--gutter) calc(24px + env(safe-area-inset-bottom));
+}
+.look-take {
+  margin: 0 calc(-1 * var(--gutter));
+  border-bottom: 1px solid var(--line);
+}
+.look-focus,
+.look-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  width: 100%;
+  height: clamp(210px, 39dvh, 405px);
+  background: var(--tile);
+}
+.look-focus > svg.lucide {
+  width: 44px;
+  height: 44px;
+  stroke-width: 1;
+  margin-bottom: 10px;
+}
+.look-focus strong {
+  font-size: 18px;
+  letter-spacing: 0.03em;
+}
+.look-focus > img,
+.look-wait > div > img,
+.look-add > img {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.look-link {
+  padding: 18px var(--gutter);
+  align-items: start;
+  text-align: left;
+  height: auto;
+  min-height: clamp(220px, 39dvh, 405px);
+  gap: 14px;
+}
+.look-link > .field,
+.look-link > .btn {
+  width: 100%;
+}
+.look-link > .field {
+  gap: 6px;
+}
+.look-link small {
+  max-width: 28em;
+}
+.look-input > .link {
+  display: block;
+  margin: 8px auto 0;
+}
+.look-methods {
+  display: flex;
+  align-items: center;
+  padding: 10px 0;
+}
+.look-methods button {
+  display: flex;
+  flex: 1;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  position: relative;
+}
+.look-methods button + button::before {
+  content: "";
+  width: 1px;
+  height: 19px;
+  position: absolute;
+  left: 0;
+  background: var(--line);
+}
+.look-methods button:hover,
+.look-methods button[aria-pressed="true"] {
+  background: var(--tile);
+}
+.look-methods svg {
+  width: 18px;
+  height: 18px;
+}
+.look-photo-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block: 4px;
+}
+.look-photo-tools .link {
+  min-width: 44px;
+  min-height: 44px;
+}
+.look-take + .look-submit,
+.look-input > [role="alert"] {
+  margin-top: 18px;
+}
+.look-input > [role="alert"] {
+  margin-bottom: 14px;
+}
+.look-privacy {
+  display: block;
+  text-align: center;
+  text-wrap: balance;
+  margin-block: 14px;
+  color: #58595d;
+}
+.look-submit {
+  font-size: 15px;
+  min-height: 50px;
+  letter-spacing: 0.04em;
+}
+.look-closet {
+  margin-top: 30px;
+}
+.look-closet h3 {
+  font-size: 15px;
+  margin-bottom: 14px;
+}
+.look-empty {
+  min-height: 62px;
+  border: 1px dashed #bfc0c2;
+  color: #525459;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  width: 100%;
+}
+.look-empty > svg {
+  width: 16px;
+}
+.look-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px 10px;
+  text-align: center;
+}
+.look-grid button > span {
+  display: block;
+  background: var(--tile);
+  position: relative;
+  aspect-ratio: 1;
+  margin-bottom: 6px;
+}
+.look-grid button > span > svg {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+}
+.look-grid button[aria-pressed="true"] > span {
+  outline: 1px solid var(--ink);
+  outline-offset: 1px;
+}
+.look-grid small {
+  color: var(--ink);
+  display: block;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.look-wait,
+.look-options,
+.look-fallback {
+  min-height: 72%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex-direction: column;
+  gap: 14px;
+  padding-inline: var(--gutter);
+}
+.look-wait > div {
+  width: 165px;
+  height: 165px;
+}
+.look-wait p {
+  font-size: 16px;
+  font-weight: 500;
+}
+.look-wait progress {
+  width: 68%;
+  height: 4px;
+  accent-color: var(--ink);
+}
+.look-wait small {
+  text-wrap: balance;
+}
+.look-fallback {
+  padding-block: 24px;
+}
+.look-options .chips {
+  justify-content: center;
+}
+@media (max-width: 760px) {
+  .today {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .look-launch {
+    position: static;
+    margin: 10px 16px;
+    min-height: 46px;
+    letter-spacing: 0.04em;
+    font-size: 14px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .look-launch {
+    right: 285px;
+  }
+}
+.look-result {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.look-picture {
+  flex: 1 0 auto;
+  min-height: clamp(235px, 43dvh, 430px);
+  position: relative;
+  background: #f5f6f9;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.look-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.look-caption,
+.look-heading,
+.look-swap-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.look-caption {
+  margin: 0 var(--gutter);
+  min-height: 46px;
+  border-bottom: 1px solid var(--line);
+}
+.look-source,
+.look-page {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+}
+.look-source {
+  gap: 12px;
+  line-height: 1.4;
+  color: #56585c;
+}
+.look-source a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.look-source a:first-of-type {
+  text-decoration: none;
+  gap: 2px;
+  font-weight: 500;
+}
+.look-source a svg {
+  width: 13px;
+  height: 13px;
+}
+.look-page {
+  margin-right: -12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.look-page .icon {
+  border-radius: 50%;
+}
+.look-heading h3 {
+  font-size: 16px;
+  letter-spacing: 0.025em;
+}
+.look-heading {
+  min-height: 44px;
+}
+.look-confirm {
+  display: block;
+  margin: -3px 0 9px;
+}
+.look-match,
+.look-swap {
+  padding: 0 var(--gutter) 18px;
+  flex: 0 0 auto;
+}
+.look-pieces {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: center;
+  justify-content: space-between;
+}
+.look-pieces > * {
+  min-width: 0;
+  flex: 1;
+}
+.look-pieces button:hover .look-thumb {
+  background: #ececed;
+}
+.look-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+  height: clamp(66px, 10.5dvh, 110px);
+  background: var(--tile);
+}
+.look-thumb > svg.lucide {
+  height: 19px;
+  width: 19px;
+  color: #56585c;
+}
+.look-lock .look-thumb > svg.lucide {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 19px;
+  height: 19px;
+  padding: 3px;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 50%;
+}
+.is-missing .look-thumb {
+  background: transparent;
+  border: 1px dashed #b7b9bd;
+}
+.look-pieces small {
+  display: block;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.45;
+  margin-top: 6px;
+  text-wrap: balance;
+}
+.look-pieces .is-missing small {
+  color: #55585c;
+}
+.look-pieces .look-difference {
+  margin-top: 2px;
+  color: #5c5e63;
+}
+.look-difference span {
+  display: inline-block;
+  max-width: 100%;
+}
+.look-tip {
+  margin-top: 13px;
+  color: #37383b;
+  font-size: 13px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.look-swap-title {
+  justify-content: start;
+  gap: 2px;
+  margin: 4px 0 7px -12px;
+}
+.look-swap-title h3 {
+  font-size: 15px;
+}
+.look-swap > .look-grid {
+  grid-auto-flow: column;
+  grid-auto-columns: 28%;
+  grid-template-columns: none;
+  overflow-x: auto;
+  padding: 3px;
+  gap: 12px;
+}
+.look-swap p {
+  font-size: 13px;
+  color: #434448;
+}
+.look-swap .look-methods {
+  margin-top: 12px;
+  padding-bottom: 0;
+  border-top: 1px solid var(--line);
+}
+.look-add {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 145px;
+}
+.look-add > img {
+  width: 31%;
+  height: 132px;
+}
+.look-add .btn {
+  margin: 10px 14px 0 0;
+}
+.look-progress {
+  display: block;
+  flex-shrink: 0;
+  padding: 4px var(--gutter) 10px;
+  line-height: 1.5;
+}
+@media (max-width: 370px) {
+  .look-finder {
+    --gutter: 14px;
+  }
+  .look-source {
+    gap: 7px;
+  }
+  .look-caption {
+    gap: 0;
+  }
+  .look-page .icon {
+    width: 38px;
+  }
+  .look-pieces {
+    gap: 6px;
+  }
+  .look-methods button {
+    gap: 4px;
+  }
+}
+@media (max-height: 740px) {
+  .look-match,
+  .look-swap {
+    padding-bottom: 10px;
+  }
+  .look-tip {
+    margin-top: 8px;
+  }
+  .look-heading {
+    min-height: 38px;
+  }
+  .look-thumb {
+    height: clamp(56px, 9.5dvh, 72px);
+  }
+  .look-finder .look-progress {
+    padding-top: 0;
+  }
+}

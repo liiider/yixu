@@ -136,7 +136,7 @@ async function flows(browser, width, height) {
     await click(page, /蓝色正肩衬衫/)
     await click(dialog, '已退货')
     await goto('旅行')
-    await page.getByText('调整目的地、日期和天数').click()
+    await page.getByText('目的地、日期和天数').click()
     await field(page, '目的地').fill('杭州')
     await page.getByLabel('只带一双鞋', { exact: true }).check()
     const packing = page.getByRole('complementary')

@@ -1,4 +1,4 @@
-import { LockKeyhole, Layers } from 'lucide-react'
+import { LockKeyhole, Layers, ScanSearch } from 'lucide-react'
 import { dayLabel, isSample, localDate } from '../domain/defaults'
 import { choose, change, checkLook, modelIndex, signature } from '../domain/outfit'
 import type { Item } from '../domain/schema'
@@ -145,6 +145,9 @@ export function Today() {
           <Actions />
         </div>
       </section>
+      <button className="btn primary look-launch" type="button" onClick={() => open({ type: 'find' })}>
+        <ScanSearch /> 从一件找穿搭
+      </button>
       <aside className="summary" aria-label="搭配清单">
         <div>
           <h2>

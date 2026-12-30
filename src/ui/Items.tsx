@@ -142,6 +142,11 @@ export function ItemSheet({ item, detail = false }: { item: Item; detail?: boole
             </button>
           )}
         </div>
+        {!sample && wearable && (
+          <button type="button" className="btn" onClick={() => open({ type: 'find', item })}>
+            用这件找穿搭
+          </button>
+        )}
         {!info && (
           <>
             <div className="row">
@@ -176,7 +181,7 @@ export function ItemSheet({ item, detail = false }: { item: Item; detail?: boole
               )}
             </div>
             {held ? (
-              <small>已锁定，解锁后可更换。</small>
+              <small>解锁后可更换</small>
             ) : options.length ? (
               <section>
                 <h3>{sample ? '手边有哪件？' : '可替换单品'}</h3>
@@ -324,9 +329,7 @@ export function Overview() {
   return (
     <Sheet title={checks.ready ? '这套可以直接穿' : '需要确认的单品'}>
       <div className="stack">
-        {!!checks.missing.length && (
-          <p>待确认 · {checks.missing.join('、')}。点选你确实有的衣物，或补充自己的单品。</p>
-        )}
+        {!!checks.missing.length && <p>待确认 · {checks.missing.join('、')}</p>}
         {!!checks.issues.length && <p className="note">{checks.issues.join('。')}</p>}
         <div>
           {look.pieces.map((item) => (
@@ -382,7 +385,7 @@ export function Basics() {
         </button>
       }
     >
-      <p className="muted">仅记录你选中的基础款。示意图可随时换成自己的照片。</p>
+      <p className="muted">示意图可换成实拍照</p>
       <div className="basic-grid">
         {catalog.map((item) => {
           const owned = data.items.find((i) => i.art === item.art && i.status !== '已退货')

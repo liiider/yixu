@@ -8,6 +8,29 @@ import { readLocal } from '../src/services/persistence'
 import { click, go, mount, wardrobe, input, modal, defaultRequest } from './render'
 
 const today = '2026-12-30'
+test('每日天气只出现一次，日期可直接展开修改。填目的地后才显示预报隐私提示', async () => {
+  await mount()
+  go('旅行')
+  expect(screen.queryByRole('link', { name: 'Open-Meteo' })).toBeNull()
+  expect(screen.getAllByText('天气待确认')).toHaveLength(3)
+  expect(screen.queryByText(/天气待临近确认/)).toBeNull()
+  expect(screen.getAllByText(/缺少/)).toHaveLength(1)
+  expect(screen.getByText(/全程缺少.*鞋履/)).toBeTruthy()
+  const summary = screen.getByText(/步行/, { selector: 'h3' }).closest('summary')
+  expect(summary?.textContent).not.toContain('走路多')
+  if (!summary) throw new Error('缺少每日行程入口')
+  fireEvent.click(summary)
+  expect(summary.closest('details')?.open).toBe(true)
+  fireEvent.change(screen.getAllByLabelText('温度 °C')[1], { target: { value: '16' } })
+  expect(summary.textContent).toContain('16 °C')
+  expect(screen.getAllByText('天气待确认')).toHaveLength(2)
+  fireEvent.change(screen.getAllByLabelText('温度 °C')[1], { target: { value: '32' } })
+  expect(screen.queryByText(/全程缺少/)).toBeNull()
+  expect(screen.getAllByText(/缺少/)).toHaveLength(3)
+  input('目的地', '上海')
+  expect(screen.getByRole('link', { name: 'Open-Meteo' })).toBeTruthy()
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('meteo'))).toBe(false)
+})
 test('本机行程截图只提取目的地、日期和每天需求，剔除订单和联系人，支持跨年', () => {
   const draft = readTripScreenshot(
     '联系人：赵小青 13800000001\n订单号 908243763\n目的地：杭州\n12月31日 至 1月2日\n第1天 见客户\nDay 2 逛博物馆 有雨\n第三天 聚餐\n只带一双鞋',
@@ -87,7 +110,7 @@ test('没有在线模型也有行程截图入口，批量确认只包括当前�
   input('确认目的地', '苏州')
   expect((await readLocal())?.trip).toBeUndefined()
   click('按这个安排行李')
-  click(/已带齐清单上的/)
+  click(/确认带齐/)
   const count = await waitFor(async () => {
     const trip = (await readLocal())?.trip
     expect(trip?.city).toBe('苏州')
@@ -101,7 +124,7 @@ test('没有在线模型也有行程截图入口，批量确认只包括当前�
 test('旅行补录多件可一次确认，已带清单和衣橱一起撤销', async () => {
   await mount()
   go('旅行')
-  fireEvent.click(screen.getByText('核对额外带上的衣物'))
+  fireEvent.click(screen.getByText('额外衣物'))
   click('拍照或添加已带衣物')
   input('描述这件衣服', '白衬衫、牛仔裤、运动鞋', modal())
   click('本机整理', modal())

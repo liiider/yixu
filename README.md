@@ -2,7 +2,7 @@
 
 作者 [liiider](https://github.com/liiider) · [原始仓库](https://github.com/liiider/yixu) · [MIT](LICENSE)
 
-**AI 个人穿搭管家** · [阅读首版产品需求文档](docs/PRD.md)
+**AI 个人穿搭管家** · [本轮 MVP 产品需求](docs/PRD-MVP.md) · [旧版产品定义](docs/PRD.md)
 
 衣序面向日常通勤、社交和旅行的人。它从用户已经拥有的衣服出发，结合身体尺寸、合身偏好、天气和行程，帮助用户解决三个问题。
 
@@ -136,6 +136,8 @@ React 19、严格类型 TypeScript 和 Vite 8 负责交互与构建。CSS 容器
 浏览器检查需先构建。Playwright Core 默认使用本机 Edge。已安装 Chrome 时，PowerShell 可用 `$env:YIXU_BROWSER='chrome'` 指定。测试输出保存在 `.local/` 和 `coverage/`。除明确标注的联网测试外，模型请求与授权品牌图册的测试使用隔离样例。首轮真人可用性测试仍待开展。
 
 ## 产品需求
+
+本轮开发以 [MVP 产品需求](docs/PRD-MVP.md) 为准。以下链接保留旧版设计和实现背景。
 
 - [首版范围与优先级](docs/PRD.md#scope)
 - [七个打磨阶段与衣橱验收目标](docs/PRD.md#roadmap)

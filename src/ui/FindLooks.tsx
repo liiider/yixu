@@ -1,0 +1,220 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { categoryFor, kinds, pieceLabel, type Kind, type LookPhoto } from '../domain/looks'
+import { mergePhotos, selectPhotos } from '../domain/recreate'
+import type { Item } from '../domain/schema'
+import { useSiteCapabilities } from '../services/api'
+import type { Product } from '../services/contracts'
+import {
+  resolveInput,
+  referenceInput,
+  searchLooks,
+  type InputPiece,
+  type MainPiece,
+  type Progress,
+} from '../services/looks'
+import { useStore } from '../state'
+import { Sheet } from './controls'
+import { Garment } from './art'
+import { LookInput } from './LookInput'
+import { LookResults } from './LookResults'
+
+function correction(piece: MainPiece, kind: Kind): MainPiece {
+  const features = { ...piece.features, kind }
+  const category = categoryFor[kind]
+  if (kind === piece.features.kind) return { ...piece, checkKind: false }
+  const item = piece.owned ? piece.item : { ...piece.item, name: pieceLabel(features), category }
+  return { ...piece, item, features, product: undefined, checkKind: false }
+}
+
+export function FindLooks({ item }: { item?: Item }) {
+  const { data, ctx, start, close } = useStore()
+  const site = useSiteCapabilities()
+  const enabled = site && !!site.localLooks
+  const [input, choose] = useState<InputPiece | undefined>(() => (item ? { item } : referenceInput()))
+  const [main, setMain] = useState<MainPiece>()
+  const [variants, setVariants] = useState<Product>()
+  const [busy, setBusy] = useState('')
+  const [error, fail] = useState('')
+  const [progress, setProgress] = useState<Progress>()
+  const [photos, setPhotos] = useState<LookPhoto[]>([])
+  const [empty, setEmpty] = useState(false)
+  const controller = useRef<AbortController>(undefined)
+  const hold = useRef(new Set<string>())
+  function reset() {
+    controller.current?.abort()
+    hold.current = new Set()
+    setBusy('')
+    fail('')
+    setMain(undefined)
+    setVariants(undefined)
+    setProgress(undefined)
+    setEmpty(false)
+    setPhotos([])
+  }
+  async function submit(source: InputPiece, confirmed?: MainPiece) {
+    reset()
+    choose(source)
+    controller.current = new AbortController()
+    const { signal } = controller.current
+    setBusy('item' in source ? '核对单品' : 'photo' in source ? '本机识别中' : '读取款色')
+    try {
+      const value = confirmed ?? (await resolveInput(source, data, signal))
+      signal.throwIfAborted()
+      if ('variants' in value) {
+        setVariants(value.variants)
+        return
+      }
+      if (!value.features.color) throw new Error('没看清颜色，请换张单品照或截图。')
+      setMain(value)
+      if (value.checkKind) return
+      setBusy('查找品牌造型照')
+      const run = await searchLooks(
+        value,
+        signal,
+        (current) => {
+          if (signal.aborted) return
+          setProgress(current)
+          const ranked = selectPhotos(current.photos, value, data, ctx)
+          const held = hold.current
+          setPhotos((old) => mergePhotos(old, ranked, held))
+        },
+        source.reference,
+      )
+      if (!signal.aborted && !run.photos.length) {
+        if (source.reference) fail('未能匹配所选照片，请换件衣服。')
+        setEmpty(true)
+      }
+    } catch (problem) {
+      if (signal.aborted) return
+      fail(problem instanceof Error ? problem.message : '暂时无法找图，请稍后再试。')
+    } finally {
+      if (!signal.aborted) setBusy('')
+    }
+  }
+  // Only the explicit action in an owned item's sheet may start a search on mount.
+  const launch = useEffectEvent((target: Item) => void submit({ item: target }))
+  useEffect(() => {
+    let active = true
+    if (enabled && item)
+      queueMicrotask(() => {
+        if (active) launch(item)
+      })
+    return () => {
+      active = false
+      controller.current?.abort()
+    }
+  }, [enabled, item])
+
+  const steps = progress?.total
+    ? `核对全身造型 · ${Math.min(progress.done + 1, progress.total)} / ${progress.total}`
+    : busy
+  const source = input && 'photo' in input ? input.photo.image : undefined
+  const label = main ? pieceLabel(main.features) : '找穿搭'
+  const note = error || progress?.notice || (progress?.failed ? '部分原图未能打开，已跳过。' : '')
+  const showBack = !!(busy || main || variants || empty)
+  return (
+    <Sheet title={label} onBack={showBack ? reset : undefined}>
+      <div className="look-finder">
+        {main && photos.length ? (
+          <LookResults
+            photos={photos}
+            main={main}
+            updateMain={setMain}
+            freeze={(images) => {
+              hold.current = new Set(images)
+            }}
+            progress={busy ? steps : ''}
+            notice={note}
+          />
+        ) : busy ? (
+          <div className="look-wait" role="status">
+            <div>
+              {main ? (
+                <Garment item={main.preview ? { ...main.item, photo: main.preview } : main.item} />
+              ) : source ? (
+                <img src={source} alt="正在识别的衣物" />
+              ) : null}
+            </div>
+            <p>{steps}</p>
+            {main?.reading && (
+              <small>{[main.reading.collar, main.reading.detail].filter(Boolean).join(' · ')}</small>
+            )}
+            <progress
+              aria-label="找图进度"
+              max={progress?.total || 1}
+              value={progress?.total ? progress.done : undefined}
+            />
+            <small>首次找图可能需要几分钟</small>
+            <button type="button" className="link" onClick={reset}>
+              停止查找
+            </button>
+          </div>
+        ) : variants ? (
+          <div className="look-options">
+            <h3>选哪个颜色？</h3>
+            {variants.variants.map((v, index) =>
+              v.color && variants.variants.findIndex((p) => p.color === v.color) === index ? (
+                <button
+                  className="btn"
+                  type="button"
+                  key={v.color}
+                  onClick={() => void submit({ product: variants, index })}
+                >
+                  {v.color}
+                </button>
+              ) : null,
+            )}
+            <button type="button" className="link" onClick={reset}>
+              改用商品截图
+            </button>
+          </div>
+        ) : main?.checkKind && input ? (
+          <div className="look-options">
+            <h3>确认品类</h3>
+            <div className="chips">
+              {[
+                main.features.kind,
+                ...kinds.filter(
+                  (k) => k !== main.features.kind && (!main.owned || categoryFor[k] === main.item.category),
+                ),
+              ].map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className="btn"
+                  onClick={() => void submit(input, correction(main, k))}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : main && (empty || error) ? (
+          <div className="look-options">
+            <h3>{error || '暂时没有匹配的全身照'}</h3>
+            {progress?.failed && <p>已跳过无法打开的原图</p>}
+            <button type="button" className="btn primary" onClick={reset}>
+              换一件
+            </button>
+            <button
+              type="button"
+              className="link"
+              onClick={() => (main.owned ? start(main.item) : close())}
+            >
+              回到本机搭配
+            </button>
+          </div>
+        ) : (
+          <LookInput
+            value={input}
+            change={choose}
+            submit={submit}
+            available={enabled}
+            error={error}
+            onError={fail}
+          />
+        )}
+      </div>
+    </Sheet>
+  )
+}

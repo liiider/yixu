@@ -18,6 +18,7 @@ import { startDraft, clearDraft, readDraft } from './services/draft'
 import { getWeather } from './services/weather'
 
 export type Panel =
+  | { type: 'find'; item?: Item }
   | { type: 'item'; item: Item; detail?: boolean }
   | {
       type: 'edit'
@@ -69,7 +70,11 @@ export function useController() {
   const [draft, setDraft] = useState(() => readDraft())
   const pendingEntry = useRef<Item | undefined>(undefined)
   const [page, setPage] = useState<Page>(draft ? '衣橱' : '今日')
-  const [panel, setPanel] = useState<Panel>()
+  const [panel, setPanel] = useState<Panel | undefined>(() =>
+    typeof window !== 'undefined' && !draft && new URLSearchParams(window.location.search).has('looks')
+      ? { type: 'find' }
+      : undefined,
+  )
   const [ready, setReady] = useState(false)
   const [persistent, setPersistent] = useState(false)
   const [saving, setSaving] = useState(false)

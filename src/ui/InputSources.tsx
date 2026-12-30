@@ -201,7 +201,6 @@ export function InputSources({
               <span className="lead-text">
                 <Camera size={22} />
                 <strong>照片或截图</strong>
-                <small>{provider ? '一张穿搭照，一起整理' : '拍单品，或读商品截图'}</small>
               </span>
               <span className="lead-photo" aria-hidden="true">
                 <Garment item={catalog[0]} />
@@ -309,7 +308,7 @@ export function InputSources({
         <div className="row crop-preview">
           <img src={preview.preview} alt="单品裁剪预览" />
           <div>
-            <small>核对一下，画面里只留下这件衣服了吗？</small>
+            <small>裁剪图里只有这件衣服吗？</small>
             <button
               type="button"
               className="btn"

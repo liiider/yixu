@@ -12,6 +12,7 @@ import { Basics, ItemSheet, Overview } from './ui/Items'
 import { ProfilePage } from './ui/Profile'
 import { GapSheet, Shopping } from './ui/Shopping'
 import { Today } from './ui/Today'
+import { FindLooks } from './ui/FindLooks'
 import { Travel } from './ui/Travel'
 import { ItemEditor, Wardrobe } from './ui/Wardrobe'
 import { WeatherSheet } from './ui/Weather'
@@ -78,6 +79,8 @@ function Overlay() {
       return <Chat />
     case 'weather':
       return <WeatherSheet />
+    case 'find':
+      return <FindLooks item={panel.item} />
     case 'item':
       return <ItemSheet key={panel.item.id} item={panel.item} detail={panel.detail} />
     case 'edit':

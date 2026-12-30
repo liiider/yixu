@@ -70,7 +70,7 @@ export function ProfilePage() {
         <div className="stack profile-blocks">
           <div className="split">
             <h3>个人档案</h3>
-            <small>仅保存在本机 · 自动保存</small>
+            <small>仅自动保存在本机</small>
           </div>
           <Text
             label="称呼"
@@ -83,7 +83,7 @@ export function ProfilePage() {
           <details>
             <summary>身体净尺寸</summary>
             <div className="stack">
-              <p className="muted">本人填写 · 使用厘米和千克。所有数据可跳过，仅在授权后用于合身分析。</p>
+              <p className="muted">净尺寸选填，授权后才用于合身分析。</p>
               <Check
                 label="允许用我的净尺寸估算衣物松量"
                 checked={p.consent}
@@ -133,7 +133,7 @@ export function ProfilePage() {
           <details>
             <summary>合身参照 · {refs.length}</summary>
             <div className="stack tight">
-              <small>选一件穿着最自在的旧衣。下次看新衣，就能从你熟悉的感觉开始比。</small>
+              <small>用合身的旧衣对比新衣尺寸。</small>
               {refs.map((i) => (
                 <ItemLine
                   key={i.id}
@@ -270,7 +270,7 @@ export function ProfilePage() {
           <details>
             <summary>场景偏好</summary>
             <div className="stack">
-              <small>{p.personalized ? '只改你在意的地方，下次搭配时会用到。' : '个性化已关闭'}</small>
+              {!p.personalized && <small>个性化已关闭</small>}
               <Choice label="分别设置" value={scene} options={[...scenes, '旅行']} onChange={change} />
               <Tags
                 label="偏好风格"

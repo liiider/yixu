@@ -13,7 +13,7 @@ export function validateUrl(input: string) {
   return new URL(input)
 }
 
-export async function boundedText(response: Response, maxBytes: number) {
+export async function boundedBytes(response: Response, maxBytes: number) {
   if (!response.ok || !response.body) throw new ServiceError(502, '来源暂不可用，请稍后重试。')
   const reader = response.body.getReader()
   const chunks: Uint8Array[] = []
@@ -32,7 +32,10 @@ export async function boundedText(response: Response, maxBytes: number) {
   } finally {
     reader.releaseLock()
   }
-  return Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks)
+}
+export async function boundedText(response: Response, maxBytes: number) {
+  return (await boundedBytes(response, maxBytes)).toString('utf8')
 }
 export async function download(url: URL, limit: number, timeout = 10000) {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(timeout) })

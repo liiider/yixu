@@ -9,6 +9,12 @@ import { Garment, Mini } from './art'
 import { Check, Choice, NumberField, PageHead, Segment, Text } from './controls'
 import { TripBrief } from './TripBrief'
 
+function dayWeather(day: Trip['days'][number], future: boolean) {
+  if (day.temp === undefined) return day.rain ? '雨雪 · 气温待确认' : '天气待确认'
+  const prefix = day.source === '预报' && future ? '最高 ' : ''
+  return [`${prefix}${day.temp} °C`, day.rain ? '雨雪' : '无雨雪', day.source].join(' · ')
+}
+
 export function Travel() {
   const { data, trip, update, open, go } = useStore()
   const [loading, busy] = useState(false)
@@ -21,6 +27,13 @@ export function Travel() {
     }
   }, [trip])
   const result = plan(data, trip)
+  const sharedIssues =
+    result.days.length > 1
+      ? result.days[0].issues.filter((issue) => result.days.every((day) => day.issues.includes(issue)))
+      : []
+  const dayNotes = result.days.map(({ issues }) =>
+    issues.filter((issue) => !sharedIssues.includes(issue)).join(' · '),
+  )
   const outstanding = result.list.filter((i) => !trip.packed.includes(i.id))
   const today = localDate()
   const last = addDays(trip.start, trip.days.length - 1)
@@ -81,15 +94,15 @@ export function Travel() {
         matched
           ? [
               `已更新 ${matched} 天。`,
-              added.length ? `别忘了再带上${added.map((i) => i.name).join('、')}。` : '',
-              matched < days.length ? '未覆盖日期等临近再确认。' : '',
+              added.length ? `需补带${added.map((i) => i.name).join('、')}。` : '',
+              matched < days.length ? '其余日期可手填。' : '',
             ].join('')
           : current.days.some((_, i) => list.some((w) => w.date === addDays(current.start, i)))
-            ? '已保留刚刚手动修改的天气。'
-            : '行程超出可用预报范围，待临近确认。',
+            ? '已保留手填天气。'
+            : '超出预报范围，可手填天气。',
       )
     } catch {
-      show('暂时没取到新预报。原来的安排还在，稍后可以再试。')
+      show('预报更新失败，已保留原安排。')
     } finally {
       busy(false)
     }
@@ -114,6 +127,7 @@ export function Travel() {
     show(text)
   }
   function group(title: string, items: Item[]) {
+    if (!items.length) return null
     return (
       <section className="stack tight">
         <h4>
@@ -137,7 +151,6 @@ export function Travel() {
             </button>
           </div>
         ))}
-        {!items.length && <small>暂时没有单品</small>}
       </section>
     )
   }
@@ -154,7 +167,7 @@ export function Travel() {
           !trip.omitted.includes(i.id),
       )
     ) {
-      show('请在行程日期内，确认目的地与已带的衣物。')
+      show('请在行程日期内确认目的地和已带衣物。')
       return
     }
     const next = { ...trip, departed: true }
@@ -193,13 +206,13 @@ export function Travel() {
             <TripBrief
               trip={trip}
               use={(draft) => {
-                update({ trip: draft }, '行程已排好，可以看看哪几件值得带上。', true)
+                update({ trip: draft }, '行程已排好', true)
                 show('')
               }}
             />
           )}
           <details>
-            <summary>调整目的地、日期和天数</summary>
+            <summary>目的地、日期和天数</summary>
             <div className="stack">
               <div className="split">
                 <h3>停留天数</h3>
@@ -254,38 +267,32 @@ export function Travel() {
               {loading ? '查询中…' : '更新预报'}
             </button>
           </div>
-          <small>
-            查询时仅向{' '}
-            <a href="https://open-meteo.com/" rel="noreferrer" target="_blank">
-              Open-Meteo
-            </a>{' '}
-            提交目的地。未来日期用最高温，预报范围外可手填。
-          </small>
+          {trip.city.trim() && (
+            <small>
+              仅向{' '}
+              <a href="https://open-meteo.com/" rel="noreferrer" target="_blank">
+                Open-Meteo
+              </a>{' '}
+              发送目的地
+            </small>
+          )}
           {feedback && (
             <p role="status" className="note">
               {feedback}
             </p>
           )}
-          {result.days.map(({ ctx, look, issues }, i) => (
+          {sharedIssues.length > 0 && <p className="muted">全程{sharedIssues.join(' · ')}</p>}
+          {result.days.map(({ ctx, look }, i) => (
             <div key={ctx.date} className="trip-day stack">
-              <div className="split">
-                <h3>
-                  {dayLabel(ctx.date)}　{ctx.scene}
-                </h3>
-                <small>
-                  {trip.days[i].temp === undefined
-                    ? ctx.rain
-                      ? '有雨雪 · 气温待确认'
-                      : '天气待确认'
-                    : (trip.days[i].temp ?? '—') +
-                      ' °C · ' +
-                      (ctx.rain ? '有雨雪' : '无雨雪') +
-                      ' · ' +
-                      trip.days[i].source}
-                </small>
-              </div>
               <details>
-                <summary>{ctx.walk ? '走路多 · ' : ''}调整活动和天气</summary>
+                <summary>
+                  <h3>
+                    {dayLabel(ctx.date)}　{ctx.scene}
+                    {ctx.walk && ctx.scene !== '步行' && ' · 走路多'}
+                    <small>{dayWeather(trip.days[i], ctx.date > today)}</small>
+                    <span className="sr">调整活动和天气</span>
+                  </h3>
+                </summary>
                 <div className="row trip-fields">
                   <Choice
                     label="主要活动"
@@ -336,7 +343,7 @@ export function Travel() {
                   ))}
                 </div>
               )}
-              {!!issues.length && <p className="muted">{issues.join(' · ')}</p>}
+              {dayNotes[i] && <p className="muted">{dayNotes[i]}</p>}
             </div>
           ))}
         </section>
@@ -344,7 +351,7 @@ export function Travel() {
           <div className="split">
             <h3>打包清单</h3>
             <small>
-              已确认 {trip.packed.filter((id) => result.list.some((i) => i.id === id)).length} /{' '}
+              已带 {trip.packed.filter((id) => result.list.some((i) => i.id === id)).length} /{' '}
               {result.list.length}
             </small>
           </div>
@@ -361,7 +368,7 @@ export function Travel() {
                 )
               }}
             >
-              已带齐清单上的 {result.list.length} 件
+              确认带齐 {result.list.length} 件
             </button>
           )}
           <div className="pair">
@@ -382,7 +389,7 @@ export function Travel() {
             />
           </div>
           <details>
-            <summary>核对额外带上的衣物</summary>
+            <summary>额外衣物</summary>
             <div className="stack tight">
               {data.items
                 .filter((i) => i.status === '可穿' && !result.list.some((x) => x.id === i.id))
@@ -432,11 +439,7 @@ export function Travel() {
                 已出发，只用已带衣物 <ArrowRight />
               </button>
             ))}
-          <small>
-            {ended
-              ? '已恢复日常衣橱。'
-              : '勾选表示确认带上。出发后仅用勾选的单品，行程结束自动恢复日常范围。'}
-          </small>
+          <small>{ended ? '已恢复日常衣橱' : '行程结束后自动恢复日常衣橱'}</small>
         </aside>
       </div>
     </main>

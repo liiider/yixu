@@ -63,7 +63,9 @@ export function PhotoCrop({
   }
   return (
     <div className="stack">
-      <small>拖动四角框住衣物或商品文字，把人脸、地址和订单留在框外。也可用方向键微调。</small>
+      <small>
+        拖动四角，避开人脸、地址和订单。<span className="sr">可用方向键微调。</span>
+      </small>
       <div ref={stage} className="photo-crop">
         <img src={src} alt="裁剪原图" draggable={false} />
         <span

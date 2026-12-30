@@ -1,5 +1,5 @@
 import { cloneElement, type ReactElement, type ReactNode, useLayoutEffect, useId, useRef } from 'react'
-import { Sparkle, X } from 'lucide-react'
+import { ArrowLeft, Sparkle, X } from 'lucide-react'
 import { useStore } from '../state'
 
 export function Sheet({
@@ -7,12 +7,14 @@ export function Sheet({
   children,
   footer,
   onDismiss,
+  onBack,
   wide = false,
 }: {
   title: string
   children: ReactNode
   footer?: ReactNode
   onDismiss?: () => void
+  onBack?: () => void
   wide?: boolean
 }) {
   const { close: closePanel } = useStore()
@@ -46,6 +48,11 @@ export function Sheet({
     >
       <div className="sheet-inner">
         <header>
+          {onBack && (
+            <button type="button" className="icon" aria-label="换一件" onClick={onBack}>
+              <ArrowLeft />
+            </button>
+          )}
           <h2 id={label}>{title}</h2>
           <button className="icon" type="button" aria-label="关闭" onClick={close}>
             <X />

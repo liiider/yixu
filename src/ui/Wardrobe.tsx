@@ -77,9 +77,11 @@ export function Wardrobe() {
       </section>
       <div className="split section-top">
         <small>{entries.length} 件单品</small>
-        <button type="button" className="link" onClick={() => open({ type: 'basics' })}>
-          从基础款快速添加
-        </button>
+        {data.items.length > 0 && (
+          <button type="button" className="link" onClick={() => open({ type: 'basics' })}>
+            添加基础款
+          </button>
+        )}
       </div>
       {!data.items.length ? (
         <section className="wardrobe-empty">
@@ -91,17 +93,13 @@ export function Wardrobe() {
             ))}
           </div>
           <div className="stack">
-            <div>
-              <div className="overline">YOUR FIRST PIECE</div>
-              <h2>从手边的一件开始</h2>
-            </div>
-            <p>从今天穿的这身开始。给我一张照片、购物截图或商品链接，看看哪些可以直接收进衣橱。</p>
+            <h2>从手边的一件开始</h2>
             <div className="row">
               <button type="button" className="btn primary" onClick={() => open({ type: 'basics' })}>
                 挑选基础款 <ChevronRight />
               </button>
               <button type="button" className="btn" onClick={add}>
-                自己录入
+                拍照或录入
               </button>
             </div>
           </div>
@@ -287,7 +285,7 @@ export function ItemEditor({
                 >
                   只保留这张裁剪图
                 </button>
-                <small>选用前看看有没有人像或隐私。</small>
+                <small>请避开人脸和隐私信息。</small>
               </div>
             )}
           </section>
@@ -336,7 +334,7 @@ export function ItemEditor({
         {!!matches.length && (
           <div className="inset">
             <h3>可能是同一件</h3>
-            <p className="muted">合并只补空缺，原来的照片、实测和可穿状态都会留下。</p>
+            <p className="muted">仅补全空白项，保留原照片、实测和状态。</p>
             {matches.map((other) => (
               <div key={other.id}>
                 <ItemLine item={other} />

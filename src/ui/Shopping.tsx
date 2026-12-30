@@ -151,7 +151,7 @@ export function Shopping() {
           }}
         >
           <div className="split">
-            <h3>{ready ? '再看一眼细节' : '看上哪件了？'}</h3>
+            <h3>{ready ? '商品细节' : '看上哪件了？'}</h3>
             {(ready || draft.use || item.photo || item.source.url) && (
               <button type="button" className="link" onClick={clear}>
                 <RotateCcw />
@@ -279,10 +279,7 @@ export function Shopping() {
             </div>
           )}
           {!ready ? (
-            <div className="stack tight">
-              <h3>明天就想穿它出门吗？</h3>
-              <p>发一张商品截图，或粘贴官网链接。我帮你看看，家里哪几件能和它一起穿。</p>
-            </div>
+            <h3>衣橱里有哪几件能搭它？</h3>
           ) : (
             <div className="stack">
               <div aria-live="polite">

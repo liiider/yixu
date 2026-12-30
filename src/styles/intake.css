@@ -23,9 +23,6 @@
   font-size: 18px;
   margin-top: 10px;
 }
-.lead-text small {
-  text-wrap: balance;
-}
 .lead-photo {
   position: absolute;
   top: 7%;

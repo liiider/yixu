@@ -24,7 +24,7 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
   const draft = info ? planDraft(info, trip) : undefined
   function preview(next?: Itinerary) {
     if (!next || (!next.city && !next.start && !next.days?.length)) {
-      fail('这趟去哪儿、待几天？比如「周五去杭州三天」。目前支持一至三天的旅行。')
+      fail('这趟去哪儿、待几天？支持 1 至 3 天。')
       return
     }
     fail('')
@@ -62,10 +62,10 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
       const found = raw && readTripScreenshot(raw, today)
       if (!controller.signal.aborted) {
         if (found) preview(found)
-        else fail('没有读清一至三天的行程。试试只截取城市和日期，或移除截图，用一句话告诉我。')
+        else fail('请截取城市和日期，或改用文字。')
       }
     } catch {
-      if (!controller.signal.aborted) fail('本机暂时没读出行程，截图还在。可以再试一次，或换成文字。')
+      if (!controller.signal.aborted) fail('未识别行程，请重试或改用文字。')
     } finally {
       if (!controller.signal.aborted) {
         report(undefined)
@@ -88,12 +88,19 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
       )
       if (!controller.signal.aborted) preview(result)
     } catch {
-      if (!controller.signal.aborted) fail('行程暂时没读出来。可以用一句话在本机整理，原来的安排还在。')
+      if (!controller.signal.aborted) fail('行程暂时没读出来，可改用本机整理。')
     } finally {
       wait(false)
     }
   }
-  if (draft && info)
+  if (draft && info) {
+    const notes = [
+      draft.oneShoe && '只带一双鞋',
+      draft.days.some((_, i) => !info.days?.[i]?.scene) && '未填活动按休闲安排',
+      trip.packed.length > 0 && '保留已勾选行李',
+    ]
+      .filter(Boolean)
+      .join(' · ')
     return (
       <section className="stack tight inset">
         <div className="split">
@@ -199,10 +206,7 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
             />
           </div>
         </details>
-        <small>
-          {draft.oneShoe ? '只带一双鞋。' : ''}活动没提到的日子先按休闲安排，可以逐日调整。
-          {trip.packed.length > 0 ? '保留你已经勾选的行李。' : ''}
-        </small>
+        {notes && <small>{notes}</small>}
         <button
           type="button"
           className="btn primary"
@@ -217,6 +221,7 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
         </button>
       </section>
     )
+  }
   return (
     <section className="stack tight">
       <div className="quick-entry">
@@ -286,13 +291,11 @@ export function TripBrief({ trip, use }: { trip: Trip; use: (draft: Trip) => voi
             </button>
           )}
         </div>
-        {image && (
-          <small>本机识别不会上传截图。首次使用需要联网加载文字识别组件，原图和全文不会存进行程。</small>
-        )}
+        {image && <small>本机识别不上传截图，首次需联网。原图和全文不存入行程。</small>}
         {caps?.assistant && (image || text.trim()) && (
           <small>
-            仅在同意后把{image ? '截图' : '这句话'}和今天的日期发给 {caps.provider}。
-            {image ? '请先遮住姓名、订单号和证件。原图不会存进行程。' : ''}
+            同意后向 {caps.provider} 发送{image ? '截图' : '文字'}和当天日期。
+            {image && '请遮住姓名、订单号和证件。'}
           </small>
         )}
       </div>

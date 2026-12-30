@@ -78,9 +78,8 @@ export function plan(data: Data, trip: Trip): Plan {
     const checks = checkLook(wardrobe, ctx, look)
     const issues = [...checks.issues]
     if (checks.missing.length) issues.push(`缺少${checks.missing.join('、')}`)
-    if (trip.days[i].source === '待确认' || trip.days[i].temp === undefined) issues.push('天气待临近确认')
     if (pair && !covers(pair, ctx)) {
-      issues.push('一双鞋无法兼顾着装和步行，可放宽限制')
+      issues.push('一双鞋难兼顾场合与步行')
     }
     days[i] = { ctx, look, issues }
   }
@@ -88,7 +87,7 @@ export function plan(data: Data, trip: Trip): Plan {
   for (const day of days) {
     for (const piece of day.look.pieces) {
       if (piece.category !== '上装' && piece.category !== '连体装') continue
-      if (used.has(piece.id)) day.issues.push(`「${piece.name}」要再穿一天，记得留出换洗时间`)
+      if (used.has(piece.id)) day.issues.push(`${piece.name}需再穿，留时间换洗`)
       used.add(piece.id)
     }
   }

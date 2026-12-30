@@ -129,6 +129,7 @@ export const capabilities = z.object({
   sync: z.boolean(),
   cloud: z.boolean().optional(),
   brand: z.boolean(),
+  localLooks: z.boolean().optional(),
   provider: z.string(),
 })
 export function useSiteCapabilities() {
