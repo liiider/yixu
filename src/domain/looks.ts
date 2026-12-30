@@ -143,6 +143,14 @@ export const reviewSchema = z.object({
   failed: z.boolean().optional(),
 })
 export type Review = z.infer<typeof reviewSchema>
+export const batchSize = 4
+export const catalogId = z.string().regex(/^[a-f0-9]{24}$/)
+export const onlineCatalogSchema = searchSchema.extend({ ids: z.array(catalogId).max(12) })
+export const batchSchema = z.object({
+  photos: z.array(lookPhotoSchema).max(batchSize),
+  examined: z.number().int().min(0).max(batchSize),
+  failed: z.boolean().optional(),
+})
 export function appearance(input: Features): Features {
   const { kind, color, length, shape } = input
   return { kind, color, length, shape }

@@ -75,7 +75,7 @@ export async function request<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const before = current()
-  const ai = isAIAction(path)
+  const ai = isAIAction(path) || path === 'look-online'
   if (ai && before !== 'site' && (typeof before !== 'object' || before.expires <= Date.now())) {
     if (typeof before === 'object') selectMode('expired')
     throw new Error('在线 AI 已暂停，请在 AI 设置中重新连接。')
@@ -130,6 +130,8 @@ export const capabilities = z.object({
   cloud: z.boolean().optional(),
   brand: z.boolean(),
   localLooks: z.boolean().optional(),
+  onlineLooks: z.boolean().optional(),
+  personalLooks: z.boolean().optional(),
   provider: z.string(),
 })
 export function useSiteCapabilities() {

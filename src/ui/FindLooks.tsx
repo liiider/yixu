@@ -2,13 +2,14 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { categoryFor, kinds, pieceLabel, type Kind, type LookPhoto } from '../domain/looks'
 import { mergePhotos, selectPhotos } from '../domain/recreate'
 import type { Item } from '../domain/schema'
-import { useSiteCapabilities } from '../services/api'
+import { useAIConnection, useSiteCapabilities } from '../services/api'
 import type { Product } from '../services/contracts'
 import {
   resolveInput,
   referenceInput,
   searchLooks,
   type InputPiece,
+  type LookMode,
   type MainPiece,
   type Progress,
 } from '../services/looks'
@@ -29,7 +30,17 @@ function correction(piece: MainPiece, kind: Kind): MainPiece {
 export function FindLooks({ item }: { item?: Item }) {
   const { data, ctx, start, close } = useStore()
   const site = useSiteCapabilities()
-  const enabled = site && !!site.localLooks
+  const connection = useAIConnection()
+  const mode =
+    site &&
+    (site.localLooks
+      ? 'local'
+      : typeof connection === 'object' && site.personalLooks
+        ? 'personal'
+        : connection === 'site' && site.onlineLooks
+          ? 'site'
+          : false)
+  const [usedMode, setUsedMode] = useState<LookMode>('local')
   const [input, choose] = useState<InputPiece | undefined>(() => (item ? { item } : referenceInput()))
   const [main, setMain] = useState<MainPiece>()
   const [variants, setVariants] = useState<Product>()
@@ -52,13 +63,23 @@ export function FindLooks({ item }: { item?: Item }) {
     setPhotos([])
   }
   async function submit(source: InputPiece, confirmed?: MainPiece) {
+    if (!mode) return fail('请先检查 AI 设置。')
     reset()
     choose(source)
+    setUsedMode(mode)
     controller.current = new AbortController()
     const { signal } = controller.current
-    setBusy('item' in source ? '核对单品' : 'photo' in source ? '本机识别中' : '读取款色')
+    setBusy(
+      'item' in source
+        ? '核对单品'
+        : 'photo' in source
+          ? mode === 'local'
+            ? '本机识别中'
+            : '正在识别单品'
+          : '读取款色',
+    )
     try {
-      const value = confirmed ?? (await resolveInput(source, data, signal))
+      const value = confirmed ?? (await resolveInput(source, data, signal, mode))
       signal.throwIfAborted()
       if ('variants' in value) {
         setVariants(value.variants)
@@ -79,6 +100,7 @@ export function FindLooks({ item }: { item?: Item }) {
           setPhotos((old) => mergePhotos(old, ranked, held))
         },
         source.reference,
+        mode,
       )
       if (!signal.aborted && !run.photos.length) {
         if (source.reference) fail('未能匹配所选照片，请换件衣服。')
@@ -91,11 +113,12 @@ export function FindLooks({ item }: { item?: Item }) {
       if (!signal.aborted) setBusy('')
     }
   }
-  // Only the explicit action in an owned item's sheet may start a search on mount.
+  // A hosted search always needs explicit consent, even from an item's sheet.
+  const local = mode === 'local'
   const launch = useEffectEvent((target: Item) => void submit({ item: target }))
   useEffect(() => {
     let active = true
-    if (enabled && item)
+    if (local && item)
       queueMicrotask(() => {
         if (active) launch(item)
       })
@@ -103,7 +126,7 @@ export function FindLooks({ item }: { item?: Item }) {
       active = false
       controller.current?.abort()
     }
-  }, [enabled, item])
+  }, [local, item])
 
   const steps = progress?.total
     ? `核对全身造型 · ${Math.min(progress.done + 1, progress.total)} / ${progress.total}`
@@ -117,6 +140,7 @@ export function FindLooks({ item }: { item?: Item }) {
       <div className="look-finder">
         {main && photos.length ? (
           <LookResults
+            mode={usedMode}
             photos={photos}
             main={main}
             updateMain={setMain}
@@ -144,7 +168,7 @@ export function FindLooks({ item }: { item?: Item }) {
               max={progress?.total || 1}
               value={progress?.total ? progress.done : undefined}
             />
-            <small>首次找图可能需要几分钟</small>
+            {usedMode === 'local' && <small>首次找图可能需要几分钟</small>}
             <button type="button" className="link" onClick={reset}>
               停止查找
             </button>
@@ -209,7 +233,8 @@ export function FindLooks({ item }: { item?: Item }) {
             value={input}
             change={choose}
             submit={submit}
-            available={enabled}
+            mode={mode}
+            personalLooks={site?.personalLooks}
             error={error}
             onError={fail}
           />

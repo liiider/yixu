@@ -4,7 +4,7 @@ import { pieceLabel, type LookPhoto } from '../domain/looks'
 import { wearableChoices, type Anchor } from '../domain/recreate'
 import type { Item } from '../domain/schema'
 import { duplicates, saveItem } from '../domain/wardrobe'
-import { pieceFromPhoto, recognizePiece } from '../services/looks'
+import { pieceFromPhoto, providerName, recognizePiece, type LookMode } from '../services/looks'
 import type { Photo } from '../services/photo'
 import { useStore } from '../state'
 import { Garment } from './art'
@@ -37,6 +37,7 @@ export function useAddWearable() {
 }
 
 type Props = {
+  mode: LookMode
   photo: LookPhoto
   index: number
   main: Anchor
@@ -44,7 +45,7 @@ type Props = {
   back: () => void
   choose: (id: string) => void
 }
-export function LookSwap({ photo, index, main, selected, back, choose }: Props) {
+export function LookSwap({ mode, photo, index, main, selected, back, choose }: Props) {
   const { data, ctx } = useStore()
   const options = wearableChoices(photo, index, main, data, ctx)
   const target = pieceLabel(photo.pieces[index])
@@ -61,7 +62,7 @@ export function LookSwap({ photo, index, main, selected, back, choose }: Props) 
     setBusy(true)
     fail('')
     try {
-      const reading = await recognizePiece(input.image, signal)
+      const reading = await recognizePiece(input.image, signal, mode)
       signal.throwIfAborted()
       if (!reading.color || reading.uncertain) return fail('没看清款式或颜色，请换张照片。')
       const item = pieceFromPhoto(input, reading)
@@ -71,8 +72,8 @@ export function LookSwap({ photo, index, main, selected, back, choose }: Props) 
         return
       }
       setEntry(item)
-    } catch {
-      if (!signal.aborted) fail('识别失败，请重试或换张照片。')
+    } catch (reason) {
+      if (!signal.aborted) fail(reason instanceof Error ? reason.message : '识别失败，请重试或换张照片。')
     } finally {
       if (!signal.aborted) setBusy(false)
     }
@@ -93,7 +94,9 @@ export function LookSwap({ photo, index, main, selected, back, choose }: Props) 
         <div className="look-add">
           <img src={upload.cutout ?? upload.image} alt="待确认的新衣物" />
           <div>
-            <p>{entry?.name ?? '仅在本机识别'}</p>
+            <p>
+              {entry?.name ?? (mode === 'local' ? '仅在本机识别' : `将此图发给 ${providerName(mode)} 识别`)}
+            </p>
             {entry && cloud && <small>入橱后会同步到当前账号。</small>}
             {entry ? (
               <button className="btn primary" type="button" onClick={() => confirm(entry)}>
@@ -106,7 +109,7 @@ export function LookSwap({ photo, index, main, selected, back, choose }: Props) 
                 disabled={busy}
                 onClick={() => void recognize(upload)}
               >
-                {busy ? '正在识别…' : '识别这件'}
+                {busy ? '正在识别…' : mode === 'local' ? '识别这件' : '同意并识别'}
               </button>
             )}
             <button

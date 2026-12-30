@@ -87,6 +87,8 @@ npm start
 
 ## 部署到 Vercel
 
+手机打开站点的 `/?looks`。可以拍照、选衣橱单品、贴商品链接，淘宝等受限页面可直接选商品截图。选好图片后可先裁剪，点击「同意并找穿搭」才发起本次识别与检索。点缺件可以单独拍照补充，换衣和翻图在手机完成。详见[线上识别与个人使用范围](docs/AI.md#手机找穿搭)。
+
 导入自己的仓库，根目录选项目根目录，框架选 Vite，运行时使用 Node.js 24。仓库的 [Vercel 配置](vercel.json) 构建前端并发布 [同源接口](api/%5Bendpoint%5D.ts)。如需向访客提供在线体验，把自己的 `OPENAI_API_KEY` 作为 [Production 敏感环境变量](https://vercel.com/docs/environment-variables/sensitive-environment-variables) 配置，更新后重新部署。不要给变量加 `VITE_` 前缀。无服务端密钥也可使用个人连接。
 
 公开站点的默认 AI 调用会计入部署者的账户。内存限流按实例执行，不能保证控制总费用。正式对外服务应配置身份校验、持久限流和预算监控。
@@ -105,6 +107,7 @@ npm start
 | `OPENAI_API_KEY` | 每位开发者自行配置，仅用于固定的 OpenAI 官方地址。缺省时仍有本机指令、文字整理和照片预览 |
 | `YIXU_AI_BASE_URL`、`YIXU_AI_KEY` | 如使用兼容服务，填写 API 根路径和该服务独立密钥。自定义地址永远不会接收 `OPENAI_API_KEY`。远程服务需要 HTTPS 和密钥，本机回环地址可使用无密钥服务 |
 | `YIXU_AI_CHAT_MODEL` | 可覆盖 OpenAI 默认模型。自定义服务需显式指定支持 JSON 及视觉输入的 `chat/completions` 模型 |
+| `YIXU_ONLINE_LOOKS` | Vercel Production 默认启用在线找穿搭。设为 0 关闭，在其他部署设为 1 开启。需有支持图片和结构化输出的官方 OpenAI 连接。仅限个人、非商业使用 |
 | `YIXU_AI_IMAGE_MODEL` | 支持 `images/generations`、1024×1536 和 PNG `b64_json` 的模型。未配置时仍有示例、同款匹配和配色线稿 |
 | `YIXU_SYNC=1` | 开启用户主动创建、覆盖、恢复和删除的服务端备份，默认关闭。SQLite 文件在 `.local/yixu.sqlite`，单次请求上限 24 MiB |
 | `YIXU_CLOUD=1` | 单机自托管的自动衣橱同步，使用持久磁盘 `.local/closets.sqlite`，默认关闭。Vercel 生产环境使用私有 Blob |

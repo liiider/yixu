@@ -5,6 +5,8 @@ import { click, defaultRequest, go, input, modal, mount } from './render'
 import { initialData, newItem } from '../src/domain/defaults'
 import * as photoTools from '../src/services/photo'
 import { readLocal } from '../src/services/persistence'
+import { connectAI, disconnectAI } from '../src/services/api'
+import { defaultAI } from '../src/services/ai-options'
 import type { LookPhoto } from '../src/domain/looks'
 
 const jacket = {
@@ -205,6 +207,144 @@ it('从盲看页回到同一张照片，需要本人点找图，不能把更好�
 })
 const uploaded = { image: 'data:image/jpeg;base64,/9j/2Q==', color: '灰' }
 const mockFile = new File(['test'], 'private-title.jpg', { type: 'image/jpeg' })
+function hosted() {
+  const calls: { path: string; payload: Record<string, unknown> }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.endsWith('capabilities'))
+        return Response.json({
+          assistant: true,
+          render: false,
+          provider: 'api.openai.com',
+          sync: false,
+          brand: false,
+          localLooks: false,
+          onlineLooks: true,
+        })
+      if (!url.includes('/api/look-')) return defaultRequest(url)
+      const payload = JSON.parse(String(options?.body))
+      calls.push({ path: url, payload })
+      if (url.endsWith('look-catalog')) return Response.json({ ids: ['a'.repeat(24), 'b'.repeat(24)] })
+      if (url.endsWith('look-online')) {
+        if (payload.action === 'piece')
+          return Response.json({
+            ...(calls.length === 1 ? base.pieces[0] : second.pieces[1]),
+            collar: '',
+            detail: '',
+            uncertain: false,
+          })
+        return Response.json({ photos: [base, second], examined: 2 })
+      }
+      throw new Error('unexpected request')
+    }),
+  )
+  return calls
+}
+it('手机可以从商品分享直达，确认之前不请求商品、不启动模型', async () => {
+  const calls = hosted()
+  window.history.replaceState(null, '', `/?looks#${new URLSearchParams({ product: productUrl })}`)
+  try {
+    await mount()
+    await screen.findByText(/OpenAI/)
+    expect(modal().getByLabelText('商品链接')).toHaveProperty('value', productUrl)
+    expect(calls).toHaveLength(0)
+    expect(modal().getByRole('button', { name: '同意并找穿搭' })).toBeTruthy()
+  } finally {
+    window.history.replaceState(null, '', '/')
+  }
+})
+it('个人连接在检索中失效时退出等待，不能改用站点密钥', async () => {
+  let paid = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.endsWith('capabilities'))
+        return Response.json({
+          assistant: true,
+          render: false,
+          provider: 'api.openai.com',
+          sync: false,
+          brand: false,
+          onlineLooks: true,
+          personalLooks: true,
+        })
+      if (url.endsWith('ai-session'))
+        return Response.json({ session: 'p'.repeat(43), expires: Date.now() + 60000, verified: false })
+      if (url.endsWith('look-catalog')) return Response.json({ ids: ['a'.repeat(24)] })
+      if (url.endsWith('look-online')) {
+        paid++
+        const body = JSON.parse(String(options?.body))
+        expect(body.input.mode).toBe('personal')
+        expect(new Headers(options?.headers).get('x-yixu-session')).toBe('p'.repeat(43))
+        return Response.json({ error: '个人 AI 连接已结束，请重新连接。' }, { status: 401 })
+      }
+      return defaultRequest(url)
+    }),
+  )
+  await connectAI('test-'.repeat(6), defaultAI, false, new AbortController().signal)
+  try {
+    await mount(clothes)
+    click('从一件找穿搭')
+    click(/灰色短夹克/, modal())
+    await screen.findByText(/个人 OpenAI/)
+    click('同意并找穿搭', modal())
+    await screen.findByText(/个人 AI 连接已结束/)
+    expect(paid).toBe(1)
+    expect(modal().queryByRole('progressbar')).toBeNull()
+  } finally {
+    await disconnectAI('site')
+  }
+})
+it('手机相册和补缺各自确认 OpenAI，翻图和换鞋不重复联网', async () => {
+  const calls = hosted()
+  vi.spyOn(photoTools, 'preparePhoto').mockResolvedValue(uploaded)
+  await mount({ ...clothes, items: [pants, shoe, canvas] })
+  click('从一件找穿搭')
+  fireEvent.change(modal().getByLabelText('选择单品照片'), { target: { files: [mockFile] } })
+  await screen.findByText(/OpenAI/)
+  expect(modal().queryByText(/仅在本机识别/)).toBeNull()
+  expect(calls).toHaveLength(0)
+  click('同意并找穿搭', modal())
+  await screen.findByText('如果有这件')
+  expect(calls.map((c) => c.path)).toEqual(['/api/look-online', '/api/look-catalog', '/api/look-online'])
+  expect(calls[0].payload).toEqual({ action: 'piece', photo: uploaded.image, consent: true, mode: 'site' })
+  expect(calls[1].payload).toEqual({ features: base.pieces[0] })
+  expect(calls[2].payload).toMatchObject({
+    action: 'review',
+    mode: 'site',
+    consent: true,
+    query: calls[1].payload,
+  })
+  expect(JSON.stringify(calls.slice(1))).not.toMatch(/base64|private-title|Private|帆布鞋/)
+  click('我有这件，加入衣橱')
+  click(/更换.*白色德训鞋/, modal())
+  click(/白帆布鞋/, modal())
+  click('下一套')
+  click(/补充.*白色T恤/, modal())
+  fireEvent.change(modal().getByLabelText('拍摄单品'), { target: { files: [mockFile] } })
+  await screen.findByText(/OpenAI/)
+  expect(calls).toHaveLength(3)
+  click('同意并识别', modal())
+  await screen.findByText('确认入橱并搭配')
+  click('确认入橱并搭配')
+  await screen.findByText('直接复现')
+  expect(calls).toHaveLength(4)
+  expect(calls[3].payload).toMatchObject({ action: 'piece', mode: 'site', consent: true })
+})
+it('手机从详情选主件不自动触发模型，不上传衣橱照片和名字', async () => {
+  const calls = hosted()
+  await mount({ ...clothes, items: [{ ...jacket, photo: uploaded.image }, pants, shoe] })
+  go('衣橱')
+  click(/灰色短夹克/)
+  click('用这件找穿搭', modal())
+  await screen.findByText(/OpenAI/)
+  expect(calls).toHaveLength(0)
+  click('同意并找穿搭', modal())
+  await screen.findByText('直接复现')
+  expect(calls).toHaveLength(2)
+  expect(JSON.stringify(calls)).not.toMatch(/base64|Private|灰色短夹克/)
+})
 it('未选图时只显示入口，选图后提示本机识别和入橱规则', async () => {
   vi.spyOn(photoTools, 'preparePhoto').mockResolvedValue(uploaded)
   const calls = fake()

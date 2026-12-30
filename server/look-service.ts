@@ -88,11 +88,11 @@ function allowedAsset(input: string) {
     (url.origin === 'https://images.asket.com' && !url.username && !url.password)
   )
 }
-async function picture(input: string) {
-  if (!allowedAsset(input)) throw new ServiceError(422, '此来源没有可供本机分析的图片。')
+export async function picture(input: string, timeout = 15000) {
+  if (!allowedAsset(input)) throw new ServiceError(422, '此来源没有可供分析的图片。')
   const response = await fetch(new URL(input), {
     redirect: 'error',
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeout),
     headers: { Accept: 'image/jpeg', 'User-Agent': 'YixuLocal/0.1 (personal wardrobe, noncommercial)' },
   })
   if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'image/jpeg') {
@@ -115,6 +115,7 @@ type PublicReading = {
 const collectionUrl = (input: string) =>
   input.startsWith('https://www.weekday.com/en-ww/') || input.startsWith('https://www.cos.com/en-ww/')
 export function createLookService(vision: ReturnType<typeof createVision>, catalog = createCatalog()) {
+  const discovery = createLookDiscovery(catalog)
   const tickets = new Map<string, Ticket>()
   const scans = new Map<string, { until: number; promise: Promise<Scanned> }>()
   // Only images fetched by picture() may create a record. Re-check the public
@@ -154,6 +155,55 @@ export function createLookService(vision: ReturnType<typeof createVision>, catal
     return promise
   }
   async function product(input: string) {
+    const result = await discovery.product(input)
+    if (result.preview) publicReading(result.preview).flat = true
+    return result
+  }
+  async function search(query: LookQuery) {
+    const { choices, notice } = await discovery.candidates(query)
+    const ids = choices.map(({ candidate, official }) => {
+      if (tickets.size >= 240) tickets.delete(tickets.keys().next().value as string)
+      const id = randomUUID()
+      tickets.set(id, { candidate, official, until: Date.now() + ttl })
+      return id
+    })
+    return { ids, views: choices.map(({ candidate }) => candidate.views), notice }
+  }
+  async function review(id: string): Promise<Review> {
+    const ticket = tickets.get(id)
+    if (!ticket || ticket.until <= Date.now()) throw new ServiceError(410, '这批照片已过期，请重新查找。')
+    let examined = 0,
+      failed = false
+    for (const image of ticket.candidate.views) {
+      let frame: Scanned
+      try {
+        frame = await scan(image)
+      } catch (error) {
+        if (error instanceof ServiceError && error.status === 503) throw error
+        failed = true
+        continue
+      }
+      if (!frame.observation) continue
+      examined++
+      const photo = reviewedPhoto(ticket, image, frame)
+      if (photo) return { examined, photo }
+    }
+    return { examined, failed }
+  }
+  async function recognize(photo: string) {
+    const known = readings.get(digest(photo))
+    if (known?.flat && known.until > Date.now()) {
+      known.piece ??= await vision.recognize(photo)
+      return known.piece
+    }
+    validatePiecePhoto(photo)
+    return vision.recognize(photo)
+  }
+  return { product, search, review, recognize }
+}
+
+export function createLookDiscovery(catalog = createCatalog()) {
+  async function product(input: string) {
     if (!collectionUrl(input)) throw new ServiceError(422, '请使用受支持的公开商品链接。')
     const p = await catalog.product(input)
     const gallery = [...(p.flat ? [p.flat] : []), ...p.views]
@@ -174,7 +224,6 @@ export function createLookService(vision: ReturnType<typeof createVision>, catal
           return undefined
         })
       : undefined
-    if (flat) publicReading(flat.preview).flat = true
     return { ...result, preview: flat?.preview }
   }
   async function official(query: LookQuery): Promise<CatalogPiece | undefined> {
@@ -198,7 +247,7 @@ export function createLookService(vision: ReturnType<typeof createVision>, catal
       views: photosFor(page, index).filter(allowedAsset).slice(0, 6),
     }
   }
-  async function search(query: LookQuery) {
+  async function candidates(query: LookQuery) {
     const [regular, linked] = await Promise.allSettled([catalog.find(query.features), official(query)])
     const rows = regular.status === 'fulfilled' ? regular.value : []
     const entry = linked.status === 'fulfilled' ? linked.value : undefined
@@ -212,86 +261,59 @@ export function createLookService(vision: ReturnType<typeof createVision>, catal
       sameColor(shadeOf(entry.color), query.features.color)
     if (regular.status === 'rejected' && !match) throw regular.reason
     const choices = match ? [entry, ...rows.filter((row) => row.url !== entry.url)] : rows
-    const ids = choices.map((candidate) => {
-      if (tickets.size >= 240) tickets.delete(tickets.keys().next().value as string)
-      const id = randomUUID()
-      tickets.set(id, { candidate, official: candidate === entry && !!match, until: Date.now() + ttl })
-      return id
-    })
     return {
-      ids,
-      views: choices.map((p) => p.views),
+      choices: choices.map((candidate) => ({ candidate, official: candidate === entry && !!match })),
       notice: linked.status === 'rejected' ? '没能重新核对该款官网图，以下仅作相似参考。' : undefined,
     }
   }
-  async function review(id: string): Promise<Review> {
-    const ticket = tickets.get(id)
-    if (!ticket || ticket.until <= Date.now()) throw new ServiceError(410, '这批照片已过期，请重新查找。')
-    const { candidate: p, official } = ticket
-    let examined = 0,
-      failed = false
-    const vendor = kindOf(p.name)
-    for (const image of p.views) {
-      let frame: Scanned
-      try {
-        frame = await scan(image)
-      } catch (error) {
-        if (error instanceof ServiceError && error.status === 503) throw error
-        failed = true
-        continue
-      }
-      if (!frame.observation) continue
-      examined++
-      const observation =
-        vendor && categoryFor[vendor] === '外套'
-          ? resolveCharcoal(frame.observation, p.color, frame.grayMidtones)
-          : frame.observation
-      if (
-        observation.frame !== '全身' ||
-        observation.quality === '不清楚' ||
-        !observation.pieces.some((c) => categoryFor[c.kind] === '鞋履')
-      )
-        continue
-      const verified =
-        official &&
-        observation.pieces.some((c) => c.kind === vendor && sameColor(c.color, shadeOf(p.color)))
-      return {
-        examined,
-        photo: {
-          ...observation,
-          preview: frame.preview,
-          image,
-          url: p.source,
-          author: p.brand,
-          sku: p.sku,
-          official: verified,
-          productUrl: p.url,
-          title: `${p.name} · ${p.color}`,
-          checked: frame.checked,
-        },
-      }
-    }
-    return { examined, failed }
+  return { product, candidates }
+}
+
+export function reviewedPhoto(
+  ticket: Pick<Ticket, 'candidate' | 'official'>,
+  image: string,
+  frame: Scanned,
+) {
+  if (!frame.observation) return
+  const { candidate: p, official } = ticket
+  const vendor = kindOf(p.name)
+  const observation =
+    vendor && categoryFor[vendor] === '外套'
+      ? resolveCharcoal(frame.observation, p.color, frame.grayMidtones)
+      : frame.observation
+  if (
+    observation.frame !== '全身' ||
+    observation.quality === '不清楚' ||
+    !observation.pieces.some((c) => categoryFor[c.kind] === '鞋履')
+  )
+    return
+  const verified =
+    official && observation.pieces.some((c) => c.kind === vendor && sameColor(c.color, shadeOf(p.color)))
+  return {
+    ...observation,
+    preview: frame.preview,
+    image,
+    url: p.source,
+    author: p.brand,
+    sku: p.sku,
+    official: verified,
+    productUrl: p.url,
+    title: `${p.name} · ${p.color}`,
+    checked: frame.checked,
   }
-  async function recognize(photo: string) {
-    const known = readings.get(digest(photo))
-    if (known?.flat && known.until > Date.now()) {
-      known.piece ??= await vision.recognize(photo)
-      return known.piece
-    }
-    try {
-      const bytes = Buffer.from(photo.slice(photo.indexOf(',') + 1), 'base64')
-      const image = jpeg.decode(bytes, {
-        useTArray: true,
-        maxResolutionInMP: 3,
-        maxMemoryUsageInMB: 64,
-        tolerantDecoding: false,
-      })
-      if (Math.min(image.width, image.height) < 60) throw new Error('small image')
-    } catch {
-      throw new ServiceError(422, '照片无法读取或尺寸太小，请换一张清楚的单品照。')
-    }
-    return vision.recognize(photo)
+}
+
+export function validatePiecePhoto(photo: string) {
+  try {
+    const bytes = Buffer.from(photo.slice(photo.indexOf(',') + 1), 'base64')
+    const image = jpeg.decode(bytes, {
+      useTArray: true,
+      maxResolutionInMP: 3,
+      maxMemoryUsageInMB: 64,
+      tolerantDecoding: false,
+    })
+    if (Math.min(image.width, image.height) < 60) throw new Error('small image')
+  } catch {
+    throw new ServiceError(422, '照片无法读取或尺寸太小，请换一张清楚的单品照。')
   }
-  return { product, search, review, recognize }
 }

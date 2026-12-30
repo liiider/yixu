@@ -11,6 +11,7 @@ import { authenticate } from './identity.ts'
 import { cloud } from './cloud.ts'
 import { createVision } from './look-vision.ts'
 import { createLookService } from './look-service.ts'
+import { createOnlineLooks } from './online-looks.ts'
 import { querySchema } from '../src/domain/looks.ts'
 import { photoSchema, secureUrl } from '../src/domain/schema.ts'
 
@@ -22,12 +23,16 @@ export interface Settings {
   vercel?: boolean
   ai?: ProviderSettings
   visionPort?: number
+  onlineLooks?: boolean
 }
 export function settings(env: NodeJS.ProcessEnv): Settings {
   const custom = env.YIXU_AI_BASE_URL?.trim()
   const openAI = !custom && env.OPENAI_API_KEY?.trim()
   const port = Number(env.YIXU_VISION_PORT)
   return {
+    onlineLooks:
+      env.YIXU_ONLINE_LOOKS === '1' ||
+      (env.VERCEL_ENV === 'production' && env.YIXU_ONLINE_LOOKS === undefined),
     visionPort:
       env.YIXU_PERSONAL_LOOKS === '1' &&
       !env.VERCEL_ENV &&
@@ -89,6 +94,9 @@ export function createApi(config: Settings) {
     config.visionPort && !config.vercel && !config.origin
       ? createLookService(createVision(config.visionPort))
       : undefined
+  const online = config.onlineLooks && !looks ? createOnlineLooks() : undefined
+  const siteLooks =
+    !!online && provider.capabilities.assistant && provider.capabilities.provider === 'api.openai.com'
   let database: Promise<ReturnType<typeof vault>> | undefined
   let storage: ReturnType<typeof openStore> | undefined
   const traffic = new Map<string, { count: number; until: number }>()
@@ -117,9 +125,9 @@ export function createApi(config: Settings) {
     const now = Date.now()
     if (traffic.size > 2048) for (const [key, value] of traffic) if (value.until <= now) traffic.delete(key)
     const group =
-      isAIAction(path) || path === 'look-piece' || path === 'look-search'
+      isAIAction(path) || path === 'look-piece' || path === 'look-search' || path === 'look-online'
         ? 'model'
-        : path === 'look-review' || path === 'look-product'
+        : path === 'look-review' || path === 'look-product' || path === 'look-catalog'
           ? 'looks'
           : path === 'cloud'
             ? 'cloud'
@@ -159,12 +167,25 @@ export function createApi(config: Settings) {
             cloud: !!config.cloud,
             brand: !!process.env.YIXU_LOOKBOOK_URL,
             localLooks: !!localLooks,
+            onlineLooks: siteLooks,
+            personalLooks: !!online,
           })
         else send(res, 200, await getLibrary(url.searchParams.get('refresh') === '1'))
         return
       }
       if (req.method !== 'POST') throw new ServiceError(405, '请求方式不支持。')
-      if (['look-piece', 'look-review', 'look-search', 'look-product'].includes(path)) {
+      if (path === 'look-catalog' || path === 'look-online') {
+        if (!online) throw new ServiceError(503, '此站点未开启在线找穿搭。')
+        if (path === 'look-catalog') {
+          send(res, 200, await online.catalog(await body(req, 4096)))
+          return
+        }
+        const personal = req.headers['x-yixu-session'] !== undefined
+        if (!personal && !siteLooks) throw new ServiceError(503, '请先在「我的」连接个人 OpenAI。')
+        const data = await body(req, 2_622_000)
+        const call = personal ? personalRequest(req, origin, data) : { provider, input: data }
+        send(res, 200, await online.run(call.input, personal, call.provider.inspectLooks))
+      } else if (['look-piece', 'look-review', 'look-search', 'look-product'].includes(path)) {
         if (!localLooks) throw new ServiceError(503, '这里未启用本机视觉找图，仍可使用本机搭配。')
         const input = await body(req, path === 'look-piece' ? 2_600_000 : 4096)
         if (path === 'look-piece') {

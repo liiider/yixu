@@ -2,7 +2,7 @@ import { Camera, Image as Album, Link2, Plus, ScanLine } from 'lucide-react'
 import { lazy, Suspense, type RefObject, useEffect, useRef, useState } from 'react'
 import { isSample } from '../domain/defaults'
 import { preparePhoto, type Photo } from '../services/photo'
-import { screenshotFirst, type InputPiece } from '../services/looks'
+import { providerName, screenshotFirst, type LookMode, type InputPiece } from '../services/looks'
 import { useStore } from '../state'
 import { Garment } from './art'
 import { Text } from './controls'
@@ -73,9 +73,10 @@ type InputProps = {
   submit: (input: InputPiece) => void
   error: string
   onError: (message: string) => void
-  available: boolean | undefined
+  mode: LookMode | false | undefined
+  personalLooks?: boolean
 }
-export function LookInput({ value, change, submit, error, onError, available }: InputProps) {
+export function LookInput({ value, change, submit, error, onError, mode, personalLooks }: InputProps) {
   const { data, go, start } = useStore()
   const own = data.items.filter((i) => !isSample(i) && i.status === '可穿')
   const item = value && 'item' in value ? value.item : undefined
@@ -83,6 +84,7 @@ export function LookInput({ value, change, submit, error, onError, available }: 
   const link = value && 'link' in value ? value.link : undefined
   const screenshot = link !== undefined && screenshotFirst(link)
   const active = !!value && !screenshot && (link === undefined || !!link.trim())
+  const online = mode && mode !== 'local' ? providerName(mode) : ''
   const input = useRef<HTMLInputElement>(null)
   const screenFile = useRef<HTMLInputElement>(null)
   const [cropping, crop] = useState<Photo>()
@@ -199,9 +201,9 @@ export function LookInput({ value, change, submit, error, onError, available }: 
           </button>
         </div>
       </div>
-      {available === false ? (
+      {mode === false ? (
         <div className="look-fallback">
-          <p>未启用本机视觉找图</p>
+          <p>{personalLooks ? '在线识别未连接，请到「我的」查看 AI 设置。' : '未启用本机视觉找图'}</p>
           <button type="button" className="btn" onClick={() => start(item)}>
             使用本机搭配
           </button>
@@ -210,11 +212,22 @@ export function LookInput({ value, change, submit, error, onError, available }: 
         <>
           {photo && (
             <div className="look-photo-tools">
-              <small>仅在本机识别，不自动入橱</small>
+              <small>
+                {online
+                  ? `将此图和候选图发给 ${online} 识别`
+                  : mode
+                    ? '仅在本机识别，不自动入橱'
+                    : '核对服务中…'}
+              </small>
               <button type="button" className="link" onClick={() => crop(photo)}>
                 裁剪
               </button>
             </div>
+          )}
+          {active && online && !photo && (
+            <small className="look-privacy">
+              {item ? `${online} 筛选造型图，不上传衣橱照片` : `商品图和造型图将发给 ${online} 识别`}
+            </small>
           )}
           {value?.reference && link === undefined && <small className="look-privacy">仅对照所选照片</small>}
           {error && <p role="alert">{error}</p>}
@@ -222,10 +235,10 @@ export function LookInput({ value, change, submit, error, onError, available }: 
             <button
               type="button"
               className="btn primary full look-submit"
-              disabled={!available}
+              disabled={!mode}
               onClick={() => submit(value)}
             >
-              用这件找穿搭
+              {online ? '同意并找穿搭' : '用这件找穿搭'}
             </button>
           )}
           {value?.reference && (

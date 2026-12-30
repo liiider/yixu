@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { categories, cuts, pages, scenes } from '../src/domain/schema.ts'
 import { instructionSchema, itinerarySchema, renderedSchema } from '../src/services/vision.ts'
 import { recognition, itineraryInput, visionPrompt, travelPrompt, verifiedVision } from './extraction.ts'
-import { responseFormat } from './structured.ts'
+import { responseFormat, strictFormat } from './structured.ts'
 import { boundedText, ServiceError } from './remote.ts'
 import { defaultAI, type AIOptions } from '../src/services/ai-options.ts'
 
@@ -165,5 +165,39 @@ export function createProvider(config: ProviderSettings) {
       throw new ServiceError(502, '无法确认识别结果，换张清晰的图或用一句话说说看。')
     }
   }
-  return { capabilities, run }
+  // Only server-defined tasks and schemas can reach this client. No custom prompts,
+  // filenames, source URLs, user profile or wardrobe data go into these calls.
+  async function inspectLooks(
+    kind: 'piece' | 'outfits',
+    prompt: string,
+    images: string[],
+    schema: z.ZodType,
+  ) {
+    if (!official || !capabilities.assistant) disabled()
+    const content = images.flatMap((url, index) => [
+      { type: 'text', text: String.fromCharCode(65 + index) },
+      { type: 'image_url', image_url: { url, detail: preferences.detail } },
+    ])
+    const result = await call(
+      'chat/completions',
+      {
+        model: config.chatModel,
+        store: false,
+        max_completion_tokens: kind === 'piece' ? 1400 : 1300 + images.length * 520,
+        response_format: strictFormat(kind, schema),
+        messages: [
+          { role: 'system', content: prompt },
+          { role: 'user', content },
+        ],
+      },
+      58000,
+      180000,
+    )
+    try {
+      return JSON.parse(chatReply.parse(result).choices[0].message.content) as unknown
+    } catch {
+      throw new ServiceError(502, '未能读出图片内容，请重试或换一张照片。')
+    }
+  }
+  return { capabilities, run, inspectLooks }
 }

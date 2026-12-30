@@ -2,7 +2,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, LockKeyhole, Plus } from 'luci
 import { useRef, useState } from 'react'
 import { pieceLabel, type LookPhoto } from '../domain/looks'
 import { matchPhoto, type Selections } from '../domain/recreate'
-import type { MainPiece } from '../services/looks'
+import type { LookMode, MainPiece } from '../services/looks'
 import { withoutPhoto } from '../services/photo-reading'
 import { useStore } from '../state'
 import { Garment } from './art'
@@ -16,6 +16,7 @@ function stylingTip(tip: string, rollHem: boolean) {
 }
 
 type Props = {
+  mode: LookMode
   photos: LookPhoto[]
   main: MainPiece
   updateMain: (piece: MainPiece) => void
@@ -24,7 +25,7 @@ type Props = {
   notice: string
 }
 
-export function LookResults({ photos, main, updateMain, freeze, progress, notice }: Props) {
+export function LookResults({ mode, photos, main, updateMain, freeze, progress, notice }: Props) {
   const { data, ctx } = useStore()
   const [active, show] = useState(0)
   const [swap, setSwap] = useState<number>()
@@ -138,6 +139,7 @@ export function LookResults({ photos, main, updateMain, freeze, progress, notice
       </div>
       {swap !== undefined ? (
         <LookSwap
+          mode={mode}
           main={main}
           photo={photo}
           index={swap}

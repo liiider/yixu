@@ -53,7 +53,11 @@ const outputs = {
   }),
 }
 export function responseFormat(kind: keyof typeof outputs) {
-  const schema = z.toJSONSchema(outputs[kind], { target: 'draft-7' })
+  return strictFormat(kind, outputs[kind])
+}
+
+export function strictFormat(kind: string, output: z.ZodType) {
+  const schema = z.toJSONSchema(output, { target: 'draft-7' })
   delete schema.$schema
   return { type: 'json_schema', json_schema: { name: `yixu_${kind}`, strict: true, schema } }
 }

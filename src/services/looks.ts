@@ -3,8 +3,11 @@ import { kindOf, describeItem, sameColor } from '../domain/garment-features'
 import { productShare } from '../domain/listing'
 import {
   appearance,
+  batchSchema,
+  batchSize,
   categoryFor,
   pieceLabel,
+  onlineCatalogSchema,
   readingSchema,
   reviewSchema,
   searchSchema,
@@ -32,9 +35,13 @@ export type MainPiece = Anchor & {
   reading?: Reading
   checkKind?: boolean
 }
+export type LookMode = 'local' | 'site' | 'personal'
+export const providerName = (mode: LookMode) => (mode === 'personal' ? '个人 OpenAI' : 'OpenAI')
 const brandProduct = productSchema.extend({ preview: photoSchema.optional() })
 const withTimeout = (signal: AbortSignal, seconds: number) =>
-  AbortSignal.any([signal, AbortSignal.timeout(seconds * 1000)])
+  typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.any([signal, AbortSignal.timeout(seconds * 1000)])
+    : signal
 
 // A local photo comparison may point back to the same image. Never fetch a
 // reference from the fragment. It can only narrow independently verified hits.
@@ -44,6 +51,8 @@ export function referenceInput(): InputPiece | undefined {
   const link = safeProductLink(args.get('product') ?? '')
   const reference = args.get('reference')
   if (!link || !/^https:\/\/www\.(?:weekday|cos)\.com\/en-ww\/[a-z0-9/-]+$/.test(link)) return
+  // Sharing a product only pre-fills its public URL. Loading it still requires a tap.
+  if (reference === null && /\/(?:p|product)\/[a-z0-9/-]+-\d{10}\/?$/.test(link)) return { link }
   if (
     !reference ||
     !/^https:\/\/media\.(?:weekday|cos)\.com\/assets\/[a-z0-9/_-]{1,180}\.jpg(?:\?imwidth=768)?$/i.test(
@@ -64,7 +73,14 @@ export function screenshotFirst(raw: string) {
   )
 }
 
-export async function recognizePiece(image: string, signal: AbortSignal) {
+export async function recognizePiece(image: string, signal: AbortSignal, mode: LookMode = 'local') {
+  if (mode !== 'local')
+    return request(
+      'look-online',
+      readingSchema,
+      { action: 'piece', mode, photo: image, consent: true },
+      withTimeout(signal, 80),
+    )
   return request('look-piece', readingSchema, { photo: image, consent: true }, withTimeout(signal, 110))
 }
 
@@ -99,11 +115,12 @@ async function fromProduct(
   index: number,
   data: Data,
   signal: AbortSignal,
+  mode: LookMode,
 ): Promise<MainPiece> {
   const variant = p.variants[index]
   const item = toProduct(p, index, 0)
   const meta = describeItem(item)
-  const reading = p.preview ? await recognizePiece(p.preview, signal) : undefined
+  const reading = p.preview ? await recognizePiece(p.preview, signal, mode) : undefined
   if (meta.color && reading?.color && !sameColor(meta.color, reading.color))
     throw new Error('图片与所选款色不一致，请改用这件衣服的截图。')
   const features = reading ? { ...appearance(reading), color: meta.color || reading.color } : meta
@@ -145,11 +162,12 @@ export async function resolveInput(
   input: InputPiece,
   data: Data,
   signal: AbortSignal,
+  mode: LookMode = 'local',
 ): Promise<MainPiece | { variants: Product }> {
   if ('item' in input) return fromWardrobe(input.item)
   if ('photo' in input) {
     const { photo } = input
-    const reading = await recognizePiece(photo.image, signal)
+    const reading = await recognizePiece(photo.image, signal, mode)
     const features = appearance(reading)
     const known = data.items.find(
       (i) =>
@@ -167,17 +185,22 @@ export async function resolveInput(
       checkKind: reading.uncertain,
     }
   }
-  if ('product' in input) return fromProduct(input.product, input.index, data, signal)
+  if ('product' in input) return fromProduct(input.product, input.index, data, signal, mode)
   if (screenshotFirst(input.link)) throw new Error('这类链接请直接使用商品截图。')
   const url = safeProductLink(input.link) ?? productShare(input.link)?.address
   if (!url) throw new Error('请粘贴公开商品页的 HTTPS 链接，或改用单品截图。')
   const special = /^https:\/\/www\.(?:weekday|cos)\.com\/en-ww\//.test(url)
   const p = special
-    ? await request('look-product', brandProduct, { url }, withTimeout(signal, 65))
+    ? await request(
+        mode === 'local' ? 'look-product' : 'look-catalog',
+        brandProduct,
+        { url },
+        withTimeout(signal, 75),
+      )
     : await readProduct(url)
   signal.throwIfAborted()
   if (p.selected === undefined && new Set(p.variants.map((v) => v.color)).size > 1) return { variants: p }
-  return fromProduct(p, p.selected ?? 0, data, signal)
+  return fromProduct(p, p.selected ?? 0, data, signal, mode)
 }
 
 export type Progress = {
@@ -192,25 +215,39 @@ export async function searchLooks(
   signal: AbortSignal,
   report: (progress: Progress) => void,
   reference?: string,
+  mode: LookMode = 'local',
 ) {
   const query: LookQuery = { features: appearance(piece.features), product: piece.product }
   const {
     ids: all,
     views,
     notice,
-  } = await request('look-search', searchSchema, query, withTimeout(signal, 65))
+  } = mode === 'local'
+    ? await request('look-search', searchSchema, query, withTimeout(signal, 65))
+    : await request('look-catalog', onlineCatalogSchema, query, withTimeout(signal, 75))
   const ids = reference && views ? all.filter((_, i) => views[i]?.includes(reference)) : all
   let run: Progress = { photos: [], done: 0, total: ids.length, failed: false, notice }
   report(run)
-  for (const id of ids) {
+  const size = mode === 'local' ? 1 : batchSize
+  for (let index = 0; index < ids.length; index += size) {
     signal.throwIfAborted()
-    const { photo, failed } = await request('look-review', reviewSchema, { id }, withTimeout(signal, 240))
+    const batch = ids.slice(index, index + size)
+    const result =
+      mode === 'local'
+        ? await request('look-review', reviewSchema, { id: batch[0] }, withTimeout(signal, 240))
+        : await request(
+            'look-online',
+            batchSchema,
+            { action: 'review', query, ids: batch, consent: true, mode },
+            withTimeout(signal, 125),
+          )
     signal.throwIfAborted()
-    const photos =
-      photo && (!reference || photo.image === reference) && usefulPhoto(photo, piece.features)
-        ? [...run.photos, photo]
-        : run.photos
-    run = { ...run, photos, done: run.done + 1, failed: run.failed || !!failed }
+    const rows = 'photos' in result ? result.photos : result.photo ? [result.photo] : []
+    const hits = rows.filter(
+      (photo) => (!reference || photo.image === reference) && usefulPhoto(photo, piece.features),
+    )
+    const photos = [...run.photos, ...hits]
+    run = { ...run, photos, done: run.done + batch.length, failed: run.failed || !!result.failed }
     report(run)
     if (reference && photos.length) break
   }
