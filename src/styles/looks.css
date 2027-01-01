@@ -66,6 +66,22 @@
 .look-options {
   padding: 8px var(--gutter) calc(24px + env(safe-area-inset-bottom));
 }
+.look-source-choice {
+  padding: 4px var(--gutter);
+}
+.look-library-title {
+  margin: 4px 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.look-book {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+.look-input:has(.look-book) .look-focus {
+  height: clamp(160px, 28dvh, 260px);
+}
 .look-take {
   margin: 0 calc(-1 * var(--gutter));
   border-bottom: 1px solid var(--line);

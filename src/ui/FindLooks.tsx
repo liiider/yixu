@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { asPhoto, bookSchema } from '../domain/lookbook'
 import { categoryFor, kinds, pieceLabel, type Kind, type LookPhoto } from '../domain/looks'
 import { mergePhotos, selectPhotos } from '../domain/recreate'
 import type { Item } from '../domain/schema'
-import { useAIConnection, useSiteCapabilities } from '../services/api'
+import { request, useAIConnection, useSiteCapabilities } from '../services/api'
 import type { Product } from '../services/contracts'
 import {
+  fromWardrobe,
   resolveInput,
   referenceInput,
   searchLooks,
@@ -14,7 +16,7 @@ import {
   type Progress,
 } from '../services/looks'
 import { useStore } from '../state'
-import { Sheet } from './controls'
+import { Segment, Sheet } from './controls'
 import { Garment } from './art'
 import { LookInput } from './LookInput'
 import { LookResults } from './LookResults'
@@ -40,8 +42,11 @@ export function FindLooks({ item }: { item?: Item }) {
         : connection === 'site' && site.onlineLooks
           ? 'site'
           : false)
-  const [usedMode, setUsedMode] = useState<LookMode>('local')
+  const [usedMode, setUsedMode] = useState<LookMode | 'book'>('local')
   const [input, choose] = useState<InputPiece | undefined>(() => (item ? { item } : referenceInput()))
+  const [brand, setBrand] = useState(() => !!input && 'link' in input)
+  const [book, setBook] = useState<LookPhoto[]>()
+  const inBook = !!site?.lookbook && !brand && !input?.reference
   const [main, setMain] = useState<MainPiece>()
   const [variants, setVariants] = useState<Product>()
   const [busy, setBusy] = useState('')
@@ -51,6 +56,18 @@ export function FindLooks({ item }: { item?: Item }) {
   const [empty, setEmpty] = useState(false)
   const controller = useRef<AbortController>(undefined)
   const hold = useRef(new Set<string>())
+  useEffect(() => {
+    if (!inBook || book) return
+    const controller = new AbortController()
+    request('lookbook', bookSchema, undefined, controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setBook(rows.map(asPhoto))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) fail('本机样板读取失败，请重新打开或检查导入。')
+      })
+    return () => controller.abort()
+  }, [inBook, book])
   function reset() {
     controller.current?.abort()
     hold.current = new Set()
@@ -62,8 +79,20 @@ export function FindLooks({ item }: { item?: Item }) {
     setEmpty(false)
     setPhotos([])
   }
+  function matchBook(value: MainPiece) {
+    if (!book) return
+    reset()
+    setUsedMode('book')
+    if (!value.features.color) return fail('请先给这件衣服补充颜色。')
+    setMain(value)
+    if (value.checkKind) return
+    const hits = selectPhotos(book, value, data, ctx)
+    setPhotos(hits)
+    setEmpty(!hits.length)
+  }
   async function submit(source: InputPiece, confirmed?: MainPiece) {
-    if (!mode) return fail('请先检查 AI 设置。')
+    if (inBook && 'item' in source) return matchBook(confirmed ?? fromWardrobe(source.item))
+    if (!mode || (inBook && (mode !== 'local' || !('photo' in source)))) return fail('请先检查 AI 设置。')
     reset()
     choose(source)
     setUsedMode(mode)
@@ -85,6 +114,7 @@ export function FindLooks({ item }: { item?: Item }) {
         setVariants(value.variants)
         return
       }
+      if (inBook) return matchBook(value)
       if (!value.features.color) throw new Error('没看清颜色，请换张单品照或截图。')
       setMain(value)
       if (value.checkKind) return
@@ -114,7 +144,7 @@ export function FindLooks({ item }: { item?: Item }) {
     }
   }
   // A hosted search always needs explicit consent, even from an item's sheet.
-  const local = mode === 'local'
+  const local = inBook ? !!book : mode === 'local'
   const launch = useEffectEvent((target: Item) => void submit({ item: target }))
   useEffect(() => {
     let active = true
@@ -215,7 +245,7 @@ export function FindLooks({ item }: { item?: Item }) {
           </div>
         ) : main && (empty || error) ? (
           <div className="look-options">
-            <h3>{error || '暂时没有匹配的全身照'}</h3>
+            <h3>{error || (inBook ? '本机样板里没有匹配的穿搭' : '暂时没有匹配的全身照')}</h3>
             {progress?.failed && <p>已跳过无法打开的原图</p>}
             <button type="button" className="btn primary" onClick={reset}>
               换一件
@@ -229,15 +259,37 @@ export function FindLooks({ item }: { item?: Item }) {
             </button>
           </div>
         ) : (
-          <LookInput
-            value={input}
-            change={choose}
-            submit={submit}
-            mode={mode}
-            personalLooks={site?.personalLooks}
-            error={error}
-            onError={fail}
-          />
+          <>
+            {site?.lookbook && (mode || brand) && !input?.reference && (
+              <div className="look-source-choice">
+                <Segment
+                  label="找图范围"
+                  value={brand ? '品牌找图' : '本机样板'}
+                  options={['本机样板', '品牌找图']}
+                  onChange={(next) => {
+                    if (input && 'link' in input) choose(undefined)
+                    fail('')
+                    setBrand(next === '品牌找图')
+                  }}
+                />
+              </div>
+            )}
+            {inBook && !book ? (
+              <p className="look-privacy" role={error ? 'alert' : 'status'}>{error || '正在读取本机样板…'}</p>
+            ) : (
+              <LookInput
+                value={input}
+                change={choose}
+                submit={submit}
+                book={inBook ? book : undefined}
+                matchBook={matchBook}
+                mode={mode}
+                personalLooks={site?.personalLooks}
+                error={error}
+                onError={fail}
+              />
+            )}
+          </>
         )}
       </div>
     </Sheet>

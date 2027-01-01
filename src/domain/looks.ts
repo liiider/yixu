@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { photoSchema, secureUrl, type Category } from './schema.ts'
+import { photoSchema, secureUrl, type Category, type Scene } from './schema.ts'
 
 export const kinds = [
   '夹克',
@@ -18,6 +18,7 @@ export const kinds = [
   '上衣',
   '牛仔裤',
   '西裤',
+  '运动裤',
   '长裤',
   '短裤',
   '半身裙',
@@ -82,6 +83,7 @@ export const categoryFor: Record<Kind, Category> = {
   上衣: '上装',
   牛仔裤: '下装',
   西裤: '下装',
+  运动裤: '下装',
   长裤: '下装',
   短裤: '下装',
   半身裙: '下装',
@@ -131,7 +133,9 @@ export const sourceSchema = z.object({
 })
 export type PhotoSource = z.infer<typeof sourceSchema>
 export const lookPhotoSchema = sourceSchema.extend(observationSchema.shape)
-export type LookPhoto = z.infer<typeof lookPhotoSchema>
+export type LookPhoto = z.infer<typeof lookPhotoSchema> & {
+  local?: { scenes: Scene[]; scope: '整套' | '外层' }
+}
 export const searchSchema = z.object({
   ids: z.array(z.uuid()).max(12),
   views: z.array(z.array(secureUrl).max(6)).max(12).optional(),

@@ -84,7 +84,7 @@ export async function recognizePiece(image: string, signal: AbortSignal, mode: L
   return request('look-piece', readingSchema, { photo: image, consent: true }, withTimeout(signal, 110))
 }
 
-export function pieceFromPhoto(photo: Photo, reading: Features, screenshot = false) {
+function describedItem(reading: Features): Item {
   const category = categoryFor[reading.kind]
   const cut =
     reading.shape === '常规'
@@ -92,14 +92,27 @@ export function pieceFromPhoto(photo: Photo, reading: Features, screenshot = fal
       : reading.shape === '修身' || reading.shape === '宽松'
         ? reading.shape
         : '未指定'
+  const regular = category === '外套' && reading.length === '常规'
+  return {
+    ...newItem(category),
+    name: regular ? pieceLabel(reading).replace(reading.kind, `常规款${reading.kind}`) : pieceLabel(reading),
+    color: reading.color || '颜色待确认',
+    cut,
+  }
+}
+
+export function manualPiece(features: Features, photo?: Photo, screenshot = false): MainPiece {
+  const item = describedItem(features)
+  return {
+    item: photo ? attachPhoto(item, photo.cutout ?? photo.image, screenshot ? '商品截图' : '单品照') : item,
+    features,
+    owned: false,
+  }
+}
+
+export function pieceFromPhoto(photo: Photo, reading: Features, screenshot = false) {
   return attachPhoto(
-    {
-      ...newItem(category),
-      name: pieceLabel(reading),
-      color: reading.color || '颜色待确认',
-      cut,
-      evidence: '图像推测',
-    },
+    { ...describedItem(reading), evidence: '图像推测' },
     photo.cutout ?? photo.image,
     screenshot ? '商品截图' : '单品照',
   )

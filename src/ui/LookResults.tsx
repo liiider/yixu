@@ -16,7 +16,7 @@ function stylingTip(tip: string, rollHem: boolean) {
 }
 
 type Props = {
-  mode: LookMode
+  mode: LookMode | 'book'
   photos: LookPhoto[]
   main: MainPiece
   updateMain: (piece: MainPiece) => void
@@ -50,7 +50,7 @@ export function LookResults({ mode, photos, main, updateMain, freeze, progress, 
   const at = active % shown.length
   const photo = shown[at]
   const { slots, status, missing } = matchPhoto(photo, main, data, ctx, choices[photo.image])
-  const label = !main.owned ? '如果有这件' : status === '缺件' ? `还差 ${missing} 件` : status
+  const label = status === '仅作外层参考' ? status : !main.owned ? '如果有这件' : status === '缺件' ? `还差 ${missing} 件` : status
   function switchBy(step: number) {
     if (swap !== undefined || shown.length < 2) return
     const next = (at + step + shown.length) % shown.length
@@ -114,14 +114,16 @@ export function LookResults({ mode, photos, main, updateMain, freeze, progress, 
       </div>
       <div className="look-caption">
         <div className="look-source">
-          <span>{photo.official ? '这件的官方穿法' : '相似穿法'}</span>
+          <span>{photo.local ? photo.local.scenes.join(' · ') : photo.official ? '这件的官方穿法' : '相似穿法'}</span>
           <a target="_blank" href={photo.url} title={photo.title} rel="noreferrer">
             {photo.author}
             <ArrowUpRight />
           </a>
-          <a target="_blank" href={photo.image} rel="noreferrer">
-            原图
-          </a>
+          {!photo.local && (
+            <a target="_blank" href={photo.image} rel="noreferrer">
+              原图
+            </a>
+          )}
         </div>
         {shown.length > 1 && swap === undefined && (
           <div className="look-page">
@@ -165,11 +167,11 @@ export function LookResults({ mode, photos, main, updateMain, freeze, progress, 
           {!main.owned && cloud && <small className="look-confirm">入橱后同步到当前账号</small>}
           {error && <p role="alert">{error}</p>}
           <div className="look-pieces">
-            {slots.map(({ target, item, locked, match, note }, index) => {
+            {slots.map(({ target, item, locked, match, note, checkFit }, index) => {
               const name =
                 locked && !main.owned ? pieceLabel(main.features) : (item?.name ?? pieceLabel(target))
-              const difference = locked
-                ? main.owned && note
+              const difference = locked || checkFit
+                ? (!locked || main.owned) && note
                 : match === '替代' && (
                     <>
                       <span>替代{target.color && `${target.color}色`}</span>

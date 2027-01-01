@@ -17,6 +17,7 @@
     "preview": "vite preview",
     "start": "node --env-file-if-exists=.env server/start.ts",
     "looks": "node tests/start-looks.mjs",
+    "import:looks": "node server/import-lookbook.ts",
     "test:looks": "node tests/looks-live.mjs",
     "test:looks-screenshot": "node tests/looks-screenshot.mjs",
     "typecheck": "tsc --noEmit",

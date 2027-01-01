@@ -24,6 +24,7 @@ const names: [RegExp, Kind][] = [
   [/裙|skirt/, '半身裙'],
   [/牛仔|jeans|denimpants/, '牛仔裤'],
   [/西装裤|西裤|正装裤|tailoredtrousers/, '西裤'],
+  [/运动长?裤|跑步长?裤|训练长?裤|卫裤|joggers?|sweatpants|trackpants|runningpants/, '运动裤'],
   [/裤|trousers|pants|chino/, '长裤'],
   [/德训/, '德训鞋'],
   [/帆布|canvas/, '帆布鞋'],
@@ -81,7 +82,7 @@ export function describeItem(item: Pick<Item, 'name' | 'color' | 'category' | 'c
   const name = normalized(item.name)
   const kind = kindOf(name, item.category) ?? generic[item.category]
   const color = shadeOf(item.color)
-  const pants = ['牛仔裤', '西裤', '长裤', '连体裤'].includes(kind)
+  const pants = ['牛仔裤', '西裤', '运动裤', '长裤', '连体裤'].includes(kind)
   const shoe = item.category === '鞋履'
   let shape: Features['shape'] = ''
   if (!shoe) {

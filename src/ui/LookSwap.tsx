@@ -4,7 +4,7 @@ import { pieceLabel, type LookPhoto } from '../domain/looks'
 import { wearableChoices, type Anchor } from '../domain/recreate'
 import type { Item } from '../domain/schema'
 import { duplicates, saveItem } from '../domain/wardrobe'
-import { pieceFromPhoto, providerName, recognizePiece, type LookMode } from '../services/looks'
+import { manualPiece, pieceFromPhoto, providerName, recognizePiece, type LookMode } from '../services/looks'
 import type { Photo } from '../services/photo'
 import { useStore } from '../state'
 import { Garment } from './art'
@@ -37,7 +37,7 @@ export function useAddWearable() {
 }
 
 type Props = {
-  mode: LookMode
+  mode: LookMode | 'book'
   photo: LookPhoto
   index: number
   main: Anchor
@@ -56,6 +56,7 @@ export function LookSwap({ mode, photo, index, main, selected, back, choose }: P
   const controller = useRef<AbortController>(undefined)
   useEffect(() => () => controller.current?.abort(), [])
   async function recognize(input: Photo) {
+    if (mode === 'book') return
     controller.current?.abort()
     controller.current = new AbortController()
     const { signal } = controller.current
@@ -78,6 +79,17 @@ export function LookSwap({ mode, photo, index, main, selected, back, choose }: P
       if (!signal.aborted) setBusy(false)
     }
   }
+  function describe(input?: Photo) {
+    const item = manualPiece(photo.pieces[index], input).item
+    const test = { ...data, items: [...data.items, item] }
+    if (!wearableChoices(photo, index, main, test, ctx).some((opt) => opt.item?.id === item.id)) {
+      fail('这件暂不适合今天的条件，未入橱。')
+      return
+    }
+    preview(input)
+    setEntry(item)
+    fail('')
+  }
   function confirm(item: Item) {
     const saved = add(item)
     if (saved) choose(saved.id)
@@ -90,19 +102,21 @@ export function LookSwap({ mode, photo, index, main, selected, back, choose }: P
         </button>
         <h3>{target}</h3>
       </div>
-      {upload ? (
+      {upload || entry ? (
         <div className="look-add">
-          <img src={upload.cutout ?? upload.image} alt="待确认的新衣物" />
+          {upload && <img src={upload.cutout ?? upload.image} alt="待确认的新衣物" />}
           <div>
             <p>
-              {entry?.name ?? (mode === 'local' ? '仅在本机识别' : `将此图发给 ${providerName(mode)} 识别`)}
+              {mode === 'book'
+                ? `请核对你的单品是否为${target}，此处按样板手动添加。`
+                : entry?.name ?? (mode === 'local' ? '仅在本机识别' : `将此图发给 ${providerName(mode)} 识别`)}
             </p>
             {entry && cloud && <small>入橱后会同步到当前账号。</small>}
             {entry ? (
               <button className="btn primary" type="button" onClick={() => confirm(entry)}>
                 确认入橱并搭配
               </button>
-            ) : (
+            ) : upload && (
               <button
                 className="btn primary"
                 type="button"
@@ -153,7 +167,10 @@ export function LookSwap({ mode, photo, index, main, selected, back, choose }: P
             <p>衣橱暂无合适单品</p>
           )}
           <div className="look-methods">
-            <PhotoButtons onPhoto={preview} onError={fail} />
+            <PhotoButtons onPhoto={mode === 'book' ? describe : preview} onError={fail} />
+            {mode === 'book' && (
+              <button type="button" onClick={() => describe()}>我有这件</button>
+            )}
           </div>
         </>
       )}

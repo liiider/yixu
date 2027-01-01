@@ -1,0 +1,101 @@
+[
+  {
+    "id": "oggi-01",
+    "sha256": "83b69f3a8ceafaf5b49baa669caecf42fc63235ee6c0de8a045d875034639b53",
+    "url": "https://oggi.jp/7471186",
+    "checked": "2027-01-01T08:27:15Z",
+    "author": "Oggi",
+    "title": "粗花呢风短夹克配白 T 和缎面工装裤",
+    "scenes": ["通勤", "休闲"],
+    "scope": "整套",
+    "frame": "全身",
+    "quality": "清楚",
+    "wear": "敞开",
+    "pieces": [
+      { "kind": "夹克", "color": "深蓝", "length": "短", "shape": "常规", "ref": "oggi-7469083-D" },
+      { "kind": "T恤", "color": "白", "length": "常规", "shape": "常规", "ref": "oggi-7469083-B" },
+      { "kind": "长裤", "color": "军绿", "length": "九分", "shape": "宽松", "ref": "oggi-7469083-E" },
+      { "kind": "平底鞋", "color": "银", "length": "", "shape": "" }
+    ],
+    "tip": "敞开短夹克，把白 T 塞进裤腰，收起工装裤脚露出脚踝。"
+  },
+  {
+    "id": "oggi-10",
+    "sha256": "5fe8a5ae30b1d1339e7b832e1e091f5042b7b3b27e8fb3dcab79db4f4c8d308c",
+    "url": "https://oggi.jp/7478699",
+    "checked": "2027-01-01T08:27:48Z",
+    "author": "Oggi",
+    "title": "同一件深蓝短夹克搭白色长半裙",
+    "scenes": ["约会", "通勤", "聚餐"],
+    "scope": "整套",
+    "frame": "全身",
+    "quality": "清楚",
+    "wear": "敞开",
+    "pieces": [
+      { "kind": "夹克", "color": "深蓝", "length": "短", "shape": "常规", "ref": "oggi-7469083-D" },
+      { "kind": "上衣", "color": "黑", "length": "常规", "shape": "修身", "ref": "oggi-7469083-A" },
+      { "kind": "半身裙", "color": "白", "length": "长", "shape": "直筒", "ref": "oggi-7469083-F" },
+      { "kind": "凉鞋", "color": "米白", "length": "", "shape": "" }
+    ],
+    "tip": "敞开短夹克，把黑色内搭收进白色长裙的高腰处。"
+  },
+  {
+    "id": "wear-grey",
+    "sha256": "51b3ca5d7b218f36d97f438355526213ba7aa87cbcf3fdcbabc1c59677bface1",
+    "url": "https://wear.jp/wos8ofsoyvw/27766802/",
+    "checked": "2027-01-01T08:28:59Z",
+    "author": "WEAR",
+    "title": "浅灰羽绒服叠穿紫色开衫和白 T",
+    "scenes": ["休闲", "通勤"],
+    "scope": "整套",
+    "frame": "全身",
+    "quality": "清楚",
+    "wear": "敞开",
+    "pieces": [
+      { "kind": "羽绒服", "color": "浅灰", "length": "常规", "shape": "常规" },
+      { "kind": "针织衫", "color": "紫", "length": "常规", "shape": "常规" },
+      { "kind": "T恤", "color": "白", "length": "常规", "shape": "常规" },
+      { "kind": "长裤", "color": "黑", "length": "长", "shape": "直筒" },
+      { "kind": "运动鞋", "color": "黑", "length": "", "shape": "" }
+    ],
+    "tip": "羽绒服敞开穿，紫色针织开衫里面露出一圈白 T 领口。"
+  },
+  {
+    "id": "precious-coat",
+    "sha256": "b5b321edcda913544f634034ffcc5fc7091c3921bf49c26c7c94e814f0fe9ab9",
+    "url": "https://precious.jp/articles/-/64858",
+    "checked": "2027-01-01T08:28:34Z",
+    "author": "Precious",
+    "title": "驼色长大衣和浅蓝阔腿裤",
+    "scenes": ["通勤", "见客"],
+    "scope": "外层",
+    "frame": "全身",
+    "quality": "清楚",
+    "wear": "敞开",
+    "pieces": [
+      { "kind": "大衣", "color": "米", "length": "长", "shape": "宽松" },
+      { "kind": "长裤", "color": "浅蓝", "length": "长", "shape": "宽松" },
+      { "kind": "高跟鞋", "color": "米白", "length": "", "shape": "" }
+    ],
+    "tip": "内搭被遮挡。敞开驼色大衣，用浅蓝阔腿裤和米白高跟鞋提亮下半身。"
+  },
+  {
+    "id": "descente-run",
+    "sha256": "4b08485eb4f80742d29bee784c38b378118e73c022341b2a5fc0bfe708d1fe9b",
+    "url": "https://store.descente.co.jp/coordinate/detail/70009327/",
+    "checked": "2027-01-01T08:28:55Z",
+    "author": "DESCENTE",
+    "title": "深棕紫同色跑步装配红色跑鞋",
+    "scenes": ["运动"],
+    "scope": "整套",
+    "frame": "全身",
+    "quality": "清楚",
+    "wear": "无外套",
+    "pieces": [
+      { "kind": "T恤", "color": "深咖", "length": "常规", "shape": "常规" },
+      { "kind": "运动裤", "color": "深咖", "length": "长", "shape": "常规" },
+      { "kind": "运动鞋", "color": "红", "length": "", "shape": "" }
+    ],
+    "tip": "运动裤脚收在鞋口上方，让亮色跑鞋露出来。"
+  }
+]

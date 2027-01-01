@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { ImageOff, LockKeyhole } from 'lucide-react'
 import { isSample, localDate } from '../domain/defaults'
+import { kindOf } from '../domain/garment-features'
 import type { Item } from '../domain/schema'
 import { variantConflict } from '../domain/identity'
 import { Silhouette } from './Silhouette'
@@ -84,7 +85,7 @@ export function Garment({ item }: { item: Item }) {
   }
   return (
     <span className="fabric" style={{ '--swatch': swatch(item.color) } as CSSProperties}>
-      <Silhouette category={item.category} />
+      <Silhouette category={item.category} kind={kindOf(item.name, item.category)} />
       {url && bad === url && <ImageOff aria-label="图片不可用" />}
       <span>
         {item.name || item.category} · {item.color}

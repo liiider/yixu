@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { existsSync } from 'node:fs'
+import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { createProvider, type ProviderSettings } from './ai.ts'
 import type { vault } from './backup.ts'
@@ -23,13 +25,16 @@ export interface Settings {
   vercel?: boolean
   ai?: ProviderSettings
   visionPort?: number
+  lookbook?: string | DatabaseSync
   onlineLooks?: boolean
 }
 export function settings(env: NodeJS.ProcessEnv): Settings {
   const custom = env.YIXU_AI_BASE_URL?.trim()
   const openAI = !custom && env.OPENAI_API_KEY?.trim()
   const port = Number(env.YIXU_VISION_PORT)
+  const file = '.local/lookbook.sqlite'
   return {
+    lookbook: !env.VERCEL_ENV && !env.YIXU_PUBLIC_ORIGIN && existsSync(file) ? file : undefined,
     onlineLooks:
       env.YIXU_ONLINE_LOOKS === '1' ||
       (env.VERCEL_ENV === 'production' && env.YIXU_ONLINE_LOOKS === undefined),
@@ -154,10 +159,26 @@ export function createApi(config: Settings) {
       const url = new URL(req.url ?? '/', 'http://localhost')
       const path = url.pathname.replace(/^\/api\//, '')
       const origin = guard(req, path)
-      const localLooks =
-        looks && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
-          ? looks
-          : undefined
+      const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')
+      const localLooks = local ? looks : undefined
+      const book = local && !config.origin && !config.vercel && config.lookbook
+      if (path === 'lookbook') {
+        if (!book) throw new ServiceError(404, '未启用本机样板。')
+        if (req.method !== 'GET') throw new ServiceError(405, '请求方式不支持。')
+        const { readBook } = await import('./lookbook.ts')
+        const result = readBook(book, url.searchParams.get('image'))
+        if (Array.isArray(result)) send(res, 200, result)
+        else {
+          res.writeHead(200, {
+            'Content-Type': 'image/jpeg',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'Cross-Origin-Resource-Policy': 'same-origin',
+          })
+          res.end(result)
+        }
+        return
+      }
       if (path === 'capabilities' || path === 'library') {
         if (req.method !== 'GET') throw new ServiceError(405, '请求方式不支持。')
         if (path === 'capabilities')
@@ -167,6 +188,7 @@ export function createApi(config: Settings) {
             cloud: !!config.cloud,
             brand: !!process.env.YIXU_LOOKBOOK_URL,
             localLooks: !!localLooks,
+            ...(book && { lookbook: true }),
             onlineLooks: siteLooks,
             personalLooks: !!online,
           })

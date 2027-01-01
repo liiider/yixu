@@ -43,7 +43,7 @@ function slots(data: Data, ctx: Context, keep: Item[]): Category[] {
 
 export const inScene = (item: Item, scene: Context['scene']) =>
   !item.scenes.length || item.scenes.includes(scene)
-const sets = { 通勤: 0, 约会: 1, 休闲: 2, 见客: 1, 步行: 2, 聚餐: 1 }
+const sets = { 通勤: 0, 约会: 1, 休闲: 2, 见客: 1, 步行: 2, 聚餐: 1, 运动: 2 }
 export function rank(item: Item, data: Data, ctx: Context) {
   const saved = preferences(data, ctx.travel ? '旅行' : ctx.scene)
   const pref =

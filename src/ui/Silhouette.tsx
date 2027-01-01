@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import type { Kind } from '../domain/looks'
 import type { Category } from '../domain/schema'
 
 const shapes: Record<Category, { outline: string; stitch: string; detail?: string }> = {
@@ -38,11 +39,46 @@ const shapes: Record<Category, { outline: string; stitch: string; detail?: strin
     detail: 'M25 87Q90 95 174 90L174 98Q137 104 27 97ZM175 157Q110 165 26 160L26 168Q63 174 173 167Z',
   },
 }
-export function Silhouette({ category }: { category: Category }) {
+const specific: Partial<Record<Kind, (typeof shapes)[Category]>> = {
+  半身裙: {
+    outline: 'M61 18Q100 23 139 18Q149 48 149 78L157 177Q100 189 43 177L51 78Q51 48 61 18Z',
+    stitch: 'M58 29Q100 35 142 29M79 32L81 63M121 32L119 63M44 170Q100 182 156 170M126 181L124 144',
+    detail: 'M61 30L67 51L53 139ZM137 34L143 171L132 180ZM123 145L124 181L136 180Z',
+  },
+  T恤: {
+    outline: 'M75 27Q100 36 125 27L160 41L190 89L154 108L144 89L148 176Q100 184 52 176L56 89L46 108L10 89L40 41Z',
+    stitch: 'M75 27Q100 69 125 27M68 30Q100 83 132 30M41 42L56 89M159 42L144 89M14 83L48 101M186 83L152 101M53 169Q100 177 147 169',
+    detail: 'M55 85L66 118L54 107M145 85L132 124L146 112M53 167L90 172H53',
+  },
+  大衣: {
+    outline: 'M82 12H118L130 22L155 32L185 127L163 135L139 72L155 184Q100 194 45 184L61 72L37 135L15 127L45 32L70 22Z',
+    stitch: 'M82 12L100 73L118 12M70 22L72 41L81 42L74 48L100 73L126 48L119 42L128 41L130 22M100 73V188M61 114L81 100M139 114L119 100M46 178Q100 188 154 178',
+    detail: 'M82 12H118L100 73ZM61 72L68 100L55 118M139 72L132 100L145 118',
+  },
+  羽绒服: {
+    outline: 'M75 12H125L132 32L159 40Q175 46 179 79L192 159L161 165L146 110L149 177Q100 187 51 177L54 110L39 165L8 159L21 79Q25 46 41 40L68 32Z',
+    stitch: 'M68 32Q100 53 132 32M98 14V182M102 14V182M42 40Q57 66 54 110M158 40Q143 66 146 110M24 66Q100 82 176 66M18 96Q100 111 182 96M14 125Q100 140 186 125M10 152Q100 167 190 152',
+    detail: 'M75 13H125L100 41ZM51 171Q100 180 149 171L149 177Q100 187 51 177Z',
+  },
+  平底鞋: {
+    outline: 'M26 79Q23 52 40 52Q75 71 111 68L135 56Q153 53 184 83Q161 95 26 88ZM174 149Q177 122 160 122Q125 141 89 138L65 126Q47 123 16 153Q39 165 174 158Z',
+    stitch: 'M26 83Q151 90 179 81M174 153Q49 160 21 151M40 52Q78 87 135 56M160 122Q122 157 65 126',
+  },
+  凉鞋: {
+    outline: 'M30 40H40L47 74L119 79L136 56L161 63L154 81L182 84L180 93L32 88ZM170 110H160L153 144L81 149L64 126L39 133L46 151L18 154L20 163L168 158Z',
+    stitch: 'M32 81L182 87M168 151L18 157M42 58L91 76M158 128L109 146',
+    detail: 'M32 47L75 35L85 48L38 63ZM168 117L125 105L115 118L162 133Z',
+  },
+  高跟鞋: {
+    outline: 'M27 36L60 45Q100 91 130 65L183 92L116 95L48 59L39 95H33ZM173 106L140 115Q100 161 70 135L17 162L84 165L152 129L161 165H167Z',
+    stitch: 'M31 47L117 90L176 89M169 117L83 160L24 159',
+  },
+}
+export function Silhouette({ category, kind }: { category: Category; kind?: Kind }) {
   const id = useId()
-  const { outline, stitch, detail } = shapes[category]
+  const { outline, stitch, detail } = (kind && specific[kind]) ?? shapes[category]
   return (
-    <svg aria-hidden="true" className="silhouette" viewBox="0 0 200 200" strokeLinejoin="round">
+    <svg aria-hidden="true" className="silhouette" data-kind={kind} viewBox="0 0 200 200" strokeLinejoin="round">
       <defs>
         <linearGradient id={id} x2="1" y2=".12">
           {[

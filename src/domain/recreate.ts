@@ -1,4 +1,5 @@
 import { isSample } from './defaults'
+import { validOutfit } from './lookbook'
 import { available, apparent, inScene } from './outfit'
 import { tooHeavy } from './styling'
 import { categoryFor, pieceLabel, type Features, type LookPhoto, type Kind } from './looks'
@@ -15,6 +16,7 @@ export type Position = {
   match: '直接' | '替代' | '缺件'
   note: string
   rollHem?: boolean
+  checkFit?: boolean
 }
 
 export function corresponds(target: Features, anchor: Features) {
@@ -35,20 +37,12 @@ export function corresponds(target: Features, anchor: Features) {
 }
 
 export function usefulPhoto(photo: LookPhoto, anchor: Features) {
-  const { pieces, tip } = photo
-  if (
-    photo.frame !== '全身' ||
-    photo.quality === '不清楚' ||
-    tip.trim().length < 6 ||
-    !/卷|露|扣|夹克|衣|衫|裤|裙|靴|鞋|开襟|收腰|挽|外套|内搭|腰线|层叠|塞|敞开|拉链|叠穿|下摆/.test(tip) ||
-    !pieces.some((p) => corresponds(p, anchor))
+  return (
+    photo.frame === '全身' &&
+    photo.quality !== '不清楚' &&
+    photo.pieces.some((p) => corresponds(p, anchor)) &&
+    validOutfit(photo)
   )
-    return false
-  const cats = new Set(pieces.map((p) => categoryFor[p.kind]))
-  if (cats.size !== pieces.length || !cats.has('鞋履')) return false
-  if (cats.has('外套') === (photo.wear === '无外套')) return false
-  if (cats.has('连体装')) return !cats.has('上装') && !cats.has('下装')
-  return cats.has('下装') && (cats.has('上装') || (cats.has('外套') && photo.wear !== '敞开'))
 }
 function fitForToday(item: Item, data: Data, ctx: Context) {
   if (isSample(item) || !inScene(item, ctx.scene)) return false
@@ -72,6 +66,16 @@ function valueBand(color: Features['color']) {
   if (['米', '白', '米白', '浅灰', '银'].includes(color)) return '浅'
   return ''
 }
+function unconfirmedFit(target: Features, p: Features) {
+  return (
+    target.kind === 'T恤' &&
+    p.kind === target.kind &&
+    target.shape === '常规' &&
+    !p.shape &&
+    p.length === target.length &&
+    sameColor(target.color, p.color)
+  )
+}
 function similarity(target: Features, p: Features) {
   if (!target.color || !p.color) return
   const sameKind = target.kind === p.kind
@@ -85,7 +89,7 @@ function similarity(target: Features, p: Features) {
     const roll =
       target.length === '九分' && p.length === '长' && target.shape === '直筒' && p.shape === '直筒'
     if (target.length && target.length !== p.length && !roll) return
-    if (target.shape && p.shape !== target.shape) {
+    if (target.shape && p.shape !== target.shape && !unconfirmedFit(target, p)) {
       if (!p.shape || [target.shape, p.shape].some((s) => s === '修身' || s === '喇叭')) return
       if ([target.shape, p.shape].includes('宽松') && categoryFor[target.kind] === '下装') return
     }
@@ -106,6 +110,7 @@ function options(target: Features, pool: Item[], used: Set<string>) {
       const value = similarity(target, features)
       if (value === undefined) return []
       const exact = value === 15
+      const checkFit = unconfirmedFit(target, features)
       const roll = target.length === '九分' && features.length === '长'
       const slot: Position = {
         target,
@@ -113,7 +118,12 @@ function options(target: Features, pool: Item[], used: Set<string>) {
         locked: false,
         match: exact ? '直接' : '替代',
         rollHem: roll,
-        note: exact ? '' : `用${item.name}替代${pieceLabel(target)}${roll ? '，卷起裤脚露出脚踝。' : '。'}`,
+        checkFit,
+        note: exact
+          ? ''
+          : checkFit
+            ? '版型待核对，图中为常规版'
+            : `用${item.name}替代${pieceLabel(target)}${roll ? '，卷起裤脚露出脚踝。' : '。'}`,
       }
       return [{ slot, value }]
     })
@@ -142,13 +152,16 @@ export function matchPhoto(
     if (corresponds(target, anchor.features)) {
       const live = data.items.find((i) => i.id === anchor.item.id)
       const usable = anchor.owned && !!live && pool.includes(live)
-      if (usable && anchor.features.shape && target.shape && target.shape !== anchor.features.shape)
+      const checkFit = unconfirmedFit(target, anchor.features)
+      const changed = anchor.features.shape && target.shape && target.shape !== anchor.features.shape
+      if (usable && (changed || checkFit))
         return {
           target,
           locked: true,
           item: live,
           match: '替代',
-          note: `${anchor.features.shape}版，图中为${target.shape}版`,
+          checkFit,
+          note: checkFit ? '版型待核对，图中为常规版' : `${anchor.features.shape}版，图中为${target.shape}版`,
         }
       return {
         target,
@@ -172,7 +185,7 @@ export function matchPhoto(
   })
   const missing = slots.filter((slot) => slot.match === '缺件').length
   const swaps = slots.filter((slot) => slot.match === '替代').length
-  const status = missing ? '缺件' : swaps ? '替代复现' : '直接复现'
+  const status = photo.local?.scope === '外层' ? '仅作外层参考' : missing ? '缺件' : swaps ? '替代复现' : '直接复现'
   return { slots, status, missing, swaps }
 }
 
@@ -212,7 +225,8 @@ export function selectPhotos(photos: LookPhoto[], anchor: Anchor, data: Data, ct
       return {
         photo,
         score:
-          (missing ? 0 : 100) -
+          (photo.local?.scope === '外层' ? -100 : missing ? 0 : 100) +
+          (photo.local?.scenes.includes(ctx.scene) ? 6 : 0) -
           missing * 9 -
           swaps * 3 +
           (photo.quality === '出色' ? 5 : 0) +

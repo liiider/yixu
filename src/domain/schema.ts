@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const categories = ['外套', '上装', '下装', '鞋履', '连体装'] as const
-export const scenes = ['通勤', '约会', '休闲', '见客', '步行', '聚餐'] as const
+export const scenes = ['通勤', '约会', '休闲', '见客', '步行', '聚餐', '运动'] as const
 export const statuses = ['可穿', '待洗', '收纳', '待收货', '已退货'] as const
 export const cuts = ['未指定', '合体', '宽松', '修身'] as const
 export const styles = ['冷调简约', '暖调复古', '轻户外'] as const

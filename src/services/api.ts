@@ -130,6 +130,7 @@ export const capabilities = z.object({
   cloud: z.boolean().optional(),
   brand: z.boolean(),
   localLooks: z.boolean().optional(),
+  lookbook: z.boolean().optional(),
   onlineLooks: z.boolean().optional(),
   personalLooks: z.boolean().optional(),
   provider: z.string(),

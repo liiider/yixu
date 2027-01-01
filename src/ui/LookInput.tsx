@@ -1,11 +1,12 @@
 import { Camera, Image as Album, Link2, Plus, ScanLine } from 'lucide-react'
 import { lazy, Suspense, type RefObject, useEffect, useRef, useState } from 'react'
 import { isSample } from '../domain/defaults'
+import { pieceLabel, type LookPhoto } from '../domain/looks'
 import { preparePhoto, type Photo } from '../services/photo'
-import { providerName, screenshotFirst, type LookMode, type InputPiece } from '../services/looks'
+import { manualPiece, providerName, screenshotFirst, type LookMode, type InputPiece, type MainPiece } from '../services/looks'
 import { useStore } from '../state'
 import { Garment } from './art'
-import { Text } from './controls'
+import { Choice, Text } from './controls'
 const PhotoCrop = lazy(() => import('./PhotoCrop').then(({ PhotoCrop }) => ({ default: PhotoCrop })))
 
 type PhotoProps = {
@@ -74,9 +75,11 @@ type InputProps = {
   error: string
   onError: (message: string) => void
   mode: LookMode | false | undefined
+  book?: LookPhoto[]
+  matchBook: (piece: MainPiece) => void
   personalLooks?: boolean
 }
-export function LookInput({ value, change, submit, error, onError, mode, personalLooks }: InputProps) {
+export function LookInput({ value, change, submit, error, onError, mode, personalLooks, book, matchBook }: InputProps) {
   const { data, go, start } = useStore()
   const own = data.items.filter((i) => !isSample(i) && i.status === '可穿')
   const item = value && 'item' in value ? value.item : undefined
@@ -88,8 +91,12 @@ export function LookInput({ value, change, submit, error, onError, mode, persona
   const input = useRef<HTMLInputElement>(null)
   const screenFile = useRef<HTMLInputElement>(null)
   const [cropping, crop] = useState<Photo>()
+  const [label, select] = useState('')
+  const pieces = new Map(book?.flatMap((p) => p.pieces).map((p) => [pieceLabel(p), p]))
+  const picked = pieces.get(label)
   const choose = (next: InputPiece | undefined) => {
     onError('')
+    select('')
     change(value?.reference && next && !('link' in next) ? { ...next, reference: value.reference } : next)
   }
   async function showScreenshot(file?: File) {
@@ -128,7 +135,21 @@ export function LookInput({ value, change, submit, error, onError, mode, persona
     )
   return (
     <div className="look-input">
+      {book && <h3 className="look-library-title">本机样板 · {book.length} 套</h3>}
       <div className="look-take">
+        {(book || link !== undefined) && (
+          <input
+            ref={screenFile}
+            hidden
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="选择商品截图"
+            onChange={(event) => {
+              void showScreenshot(event.currentTarget.files?.[0])
+              event.currentTarget.value = ''
+            }}
+          />
+        )}
         {link !== undefined ? (
           <div className="look-link">
             <Link2 />
@@ -146,17 +167,6 @@ export function LookInput({ value, change, submit, error, onError, mode, persona
                   ? '链接无法读取。请截图保留整件衣服，裁掉地址和订单。'
                   : '淘宝、天猫可直接粘贴截图'}
             </small>
-            <input
-              ref={screenFile}
-              hidden
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              aria-label="选择商品截图"
-              onChange={(event) => {
-                void showScreenshot(event.currentTarget.files?.[0])
-                event.currentTarget.value = ''
-              }}
-            />
             <button
               type="button"
               className={screenshot ? 'btn primary' : 'btn'}
@@ -191,17 +201,61 @@ export function LookInput({ value, change, submit, error, onError, mode, persona
             onPhoto={(photo) => choose({ photo, screenshot: link !== undefined })}
             onError={onError}
           />
-          <button
-            type="button"
-            aria-pressed={link !== undefined}
-            onClick={() => choose(link === undefined ? { link: '' } : undefined)}
-          >
-            <Link2 />
-            商品链接
-          </button>
+          {book ? (
+            <button type="button" onClick={() => screenFile.current?.click()}>
+              <ScanLine />
+              商品截图
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-pressed={link !== undefined}
+              onClick={() => choose(link === undefined ? { link: '' } : undefined)}
+            >
+              <Link2 />
+              商品链接
+            </button>
+          )}
         </div>
       </div>
-      {mode === false ? (
+      {book ? (
+        <div className="look-book">
+          {photo && (
+            <div className="look-photo-tools">
+              <small>手动选择相似单品，照片留在本机</small>
+              <button type="button" className="link" onClick={() => crop(photo)}>裁剪</button>
+            </div>
+          )}
+          {!item && (
+            <Choice
+              label={photo ? '确认图中单品' : '按单品试搭'}
+              optional="选择相似款式和颜色"
+              options={[...pieces.keys()]}
+              value={label}
+              onChange={select}
+            />
+          )}
+          {error && <p role="alert">{error}</p>}
+          {(item || picked) && (
+            <button
+              type="button"
+              className="btn primary full look-submit"
+              onClick={() => {
+                if (item && value) submit(value)
+                else if (picked) matchBook(manualPiece(picked, photo, !!(value && 'photo' in value && value.screenshot)))
+              }}
+            >
+              用这件找穿搭
+            </button>
+          )}
+          {photo && value && mode === 'local' && (
+            <button type="button" className="btn full" onClick={() => submit(value)}>本机识别并找穿搭</button>
+          )}
+          {(photo || item) && (
+            <button type="button" className="link" onClick={() => choose(undefined)}>重新选单品</button>
+          )}
+        </div>
+      ) : mode === false ? (
         <div className="look-fallback">
           <p>{personalLooks ? '在线识别未连接，请到「我的」查看 AI 设置。' : '未启用本机视觉找图'}</p>
           <button type="button" className="btn" onClick={() => start(item)}>
