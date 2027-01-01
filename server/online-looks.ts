@@ -15,6 +15,7 @@ import { createLookDiscovery, picture, reviewedPhoto, validatePiecePhoto } from 
 import { ServiceError } from './remote.ts'
 import type { CatalogPiece } from './weekday.ts'
 import { hostedCatalog } from './hosted-catalog.ts'
+import { checkedUpload, uploadFormat, uploadPrompt } from './outfit-upload.ts'
 
 type Inspector = ReturnType<typeof createProvider>['inspectLooks']
 const catalogInput = z.union([querySchema, z.strictObject({ url: secureUrl })])
@@ -22,7 +23,7 @@ const confirmation = { consent: z.literal(true), mode: z.enum(['site', 'personal
 const task = z.discriminatedUnion('action', [
   z.strictObject({
     ...confirmation,
-    action: z.literal('piece'),
+    action: z.enum(['piece', 'outfit']),
     photo: photoSchema.regex(/^data:image\/jpeg;base64,\/9j/),
   }),
   z.strictObject({
@@ -138,6 +139,8 @@ export function createOnlineLooks(discovery = createLookDiscovery(hostedCatalog(
       throw new ServiceError(400, '连接已变化，请重新确认。')
     if (value.action === 'review') return review(value.query, value.ids, inspect)
     validatePiecePhoto(value.photo)
+    if (value.action === 'outfit')
+      return checkedUpload(await inspect('outfits', uploadPrompt, [value.photo], uploadFormat))
     const response = await inspect('piece', piecePrompt, [value.photo], pieceFormat)
     const result = readingSchema.safeParse(response)
     if (!result.success) throw new ServiceError(422, '没看清这件衣服，请裁剪后重试。')

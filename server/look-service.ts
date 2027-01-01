@@ -114,7 +114,10 @@ type PublicReading = {
 }
 const collectionUrl = (input: string) =>
   input.startsWith('https://www.weekday.com/en-ww/') || input.startsWith('https://www.cos.com/en-ww/')
-export function createLookService(vision: ReturnType<typeof createVision>, catalog = createCatalog()) {
+export function createLookService(
+  vision: Pick<ReturnType<typeof createVision>, 'observe' | 'recognize'>,
+  catalog = createCatalog(),
+) {
   const discovery = createLookDiscovery(catalog)
   const tickets = new Map<string, Ticket>()
   const scans = new Map<string, { until: number; promise: Promise<Scanned> }>()

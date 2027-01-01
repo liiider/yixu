@@ -109,6 +109,20 @@ async function boot(
     })
 }
 
+it('穿搭截图仅经明确同意后拆解，无商品检索，不接受附加衣橱数据', async () => {
+  const { model } = simulate()
+  const call = await boot()
+  const input = { action: 'outfit', photo, ...agreement }
+  expect((await call('look-online', { ...input, consent: false })).status).toBe(400)
+  expect((await call('look-online', { ...input, items: [] })).status).toBe(400)
+  expect(model).not.toHaveBeenCalled()
+  const draft = { ...scene, scenes: ['通勤'], scope: '整套' }
+  model.mockResolvedValueOnce(Response.json({ choices: [{ message: { content: JSON.stringify(draft) } }] }))
+  expect(await (await call('look-online', input)).json()).toEqual(draft)
+  expect(model).toHaveBeenCalledTimes(1)
+  expect((await call('look-online', input)).status).toBe(422)
+})
+
 it('正式站接入本站视觉。单品和造型分开发送，跨实例只按重新查到的货号看图', async () => {
   const { model, io } = simulate()
   const a = await boot(),

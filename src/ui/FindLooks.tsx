@@ -1,12 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { asPhoto, bookSchema } from '../domain/lookbook'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { isSample } from '../domain/defaults'
 import { categoryFor, kinds, pieceLabel, type Kind, type LookPhoto } from '../domain/looks'
-import { mergePhotos, selectPhotos } from '../domain/recreate'
+import { corresponds, mergePhotos, selectPhotos } from '../domain/recreate'
 import type { Item } from '../domain/schema'
-import { request, useAIConnection, useSiteCapabilities } from '../services/api'
+import { useAIConnection, useSiteCapabilities } from '../services/api'
 import type { Product } from '../services/contracts'
 import {
   fromWardrobe,
+  manualPiece,
   resolveInput,
   referenceInput,
   searchLooks,
@@ -20,6 +21,8 @@ import { Segment, Sheet } from './controls'
 import { Garment } from './art'
 import { LookInput } from './LookInput'
 import { LookResults } from './LookResults'
+import { BookActions, PersonalLooks, useBooks } from './PersonalLooks'
+import { SaveOutfit } from './SaveOutfit'
 
 function correction(piece: MainPiece, kind: Kind): MainPiece {
   const features = { ...piece.features, kind }
@@ -30,6 +33,11 @@ function correction(piece: MainPiece, kind: Kind): MainPiece {
 }
 
 export function FindLooks({ item }: { item?: Item }) {
+  const owner = useStore().cloud.owner?.id
+  return <Finder key={owner ?? 'guest'} owner={owner} item={item} />
+}
+
+function Finder({ item, owner }: { item?: Item; owner?: string }) {
   const { data, ctx, start, close } = useStore()
   const site = useSiteCapabilities()
   const connection = useAIConnection()
@@ -45,8 +53,11 @@ export function FindLooks({ item }: { item?: Item }) {
   const [usedMode, setUsedMode] = useState<LookMode | 'book'>('local')
   const [input, choose] = useState<InputPiece | undefined>(() => (item ? { item } : referenceInput()))
   const [brand, setBrand] = useState(() => !!input && 'link' in input)
-  const [book, setBook] = useState<LookPhoto[]>()
-  const inBook = !!site?.lookbook && !brand && !input?.reference
+  const books = useBooks(owner, !!site?.lookbook)
+  const book = books.photos
+  const inBook = !!book.length && !brand && !input?.reference
+  const [gallery, showGallery] = useState(false)
+  const [upload, showUpload] = useState(false)
   const [main, setMain] = useState<MainPiece>()
   const [variants, setVariants] = useState<Product>()
   const [busy, setBusy] = useState('')
@@ -54,20 +65,9 @@ export function FindLooks({ item }: { item?: Item }) {
   const [progress, setProgress] = useState<Progress>()
   const [photos, setPhotos] = useState<LookPhoto[]>([])
   const [empty, setEmpty] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
   const controller = useRef<AbortController>(undefined)
   const hold = useRef(new Set<string>())
-  useEffect(() => {
-    if (!inBook || book) return
-    const controller = new AbortController()
-    request('lookbook', bookSchema, undefined, controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setBook(rows.map(asPhoto))
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) fail('本机样板读取失败，请重新打开或检查导入。')
-      })
-    return () => controller.abort()
-  }, [inBook, book])
   function reset() {
     controller.current?.abort()
     hold.current = new Set()
@@ -79,8 +79,17 @@ export function FindLooks({ item }: { item?: Item }) {
     setEmpty(false)
     setPhotos([])
   }
+  function viewSaved(photo: LookPhoto) {
+    const items = data.items.filter((i) => !isSample(i) && i.status === '可穿').map(fromWardrobe)
+    const anchor = photo.pieces.map((target) =>
+      items.find((i) => corresponds(target, i.features)),
+    ).find((i) => !!i)
+    reset()
+    setUsedMode('book')
+    setMain(anchor ?? manualPiece(photo.pieces[0]))
+    setPhotos([photo])
+  }
   function matchBook(value: MainPiece) {
-    if (!book) return
     reset()
     setUsedMode('book')
     if (!value.features.color) return fail('请先给这件衣服补充颜色。')
@@ -144,8 +153,12 @@ export function FindLooks({ item }: { item?: Item }) {
     }
   }
   // A hosted search always needs explicit consent, even from an item's sheet.
-  const local = inBook ? !!book : mode === 'local'
-  const launch = useEffectEvent((target: Item) => void submit({ item: target }))
+  const local = !!site && books.ready && (inBook || mode === 'local')
+  const launch = useEffectEvent((target: Item) => {
+    if (!gallery && !upload && !busy && !main) void submit({ item: target })
+  })
+  // Finishing a book read must not cancel a manual photo request already in flight.
+  useEffect(() => () => controller.current?.abort(), [])
   useEffect(() => {
     let active = true
     if (local && item)
@@ -154,7 +167,6 @@ export function FindLooks({ item }: { item?: Item }) {
       })
     return () => {
       active = false
-      controller.current?.abort()
     }
   }, [local, item])
 
@@ -162,12 +174,18 @@ export function FindLooks({ item }: { item?: Item }) {
     ? `核对全身造型 · ${Math.min(progress.done + 1, progress.total)} / ${progress.total}`
     : busy
   const source = input && 'photo' in input ? input.photo.image : undefined
-  const label = main ? pieceLabel(main.features) : '找穿搭'
+  const label = main ? pieceLabel(main.features) : upload ? '收藏穿搭' : gallery ? '我的收藏' : '找穿搭'
   const note = error || progress?.notice || (progress?.failed ? '部分原图未能打开，已跳过。' : '')
   const showBack = !!(busy || main || variants || empty)
+  const screen = showBack ? 'result' : upload ? 'upload' : gallery ? 'gallery' : 'finder'
+  useLayoutEffect(() => {
+    const body = panel.current?.closest('.sheet-body')
+    if (body && screen) body.scrollTop = 0
+  }, [screen])
+  const back = showBack ? reset : upload ? () => showUpload(false) : gallery ? () => showGallery(false) : undefined
   return (
-    <Sheet title={label} onBack={showBack ? reset : undefined}>
-      <div className="look-finder">
+    <Sheet title={label} onBack={back}>
+      <div className="look-finder" ref={panel}>
         {main && photos.length ? (
           <LookResults
             mode={usedMode}
@@ -180,6 +198,22 @@ export function FindLooks({ item }: { item?: Item }) {
             progress={busy ? steps : ''}
             notice={note}
           />
+        ) : upload ? (
+          <SaveOutfit
+            mode={mode}
+            owner={owner}
+            official={books.official}
+            saved={books.saved}
+            finish={(entry) => {
+              books.add(entry)
+              choose(undefined)
+              setBrand(false)
+              showUpload(false)
+              showGallery(true)
+            }}
+          />
+        ) : gallery ? (
+          <PersonalLooks photos={book} open={viewSaved} upload={() => showUpload(true)} />
         ) : busy ? (
           <div className="look-wait" role="status">
             <div>
@@ -260,7 +294,11 @@ export function FindLooks({ item }: { item?: Item }) {
           </div>
         ) : (
           <>
-            {site?.lookbook && (mode || brand) && !input?.reference && (
+            {!input?.reference && (
+              <BookActions count={books.saved.length} upload={() => showUpload(true)} gallery={() => showGallery(true)} />
+            )}
+            {books.warning && <p className="look-privacy" role="alert">{books.warning}</p>}
+            {!!book.length && (mode || brand) && !input?.reference && (
               <div className="look-source-choice">
                 <Segment
                   label="找图范围"
@@ -274,8 +312,8 @@ export function FindLooks({ item }: { item?: Item }) {
                 />
               </div>
             )}
-            {inBook && !book ? (
-              <p className="look-privacy" role={error ? 'alert' : 'status'}>{error || '正在读取本机样板…'}</p>
+            {!books.ready && site?.lookbook ? (
+              <p className="look-privacy" role="status">正在读取本机样板…</p>
             ) : (
               <LookInput
                 value={input}

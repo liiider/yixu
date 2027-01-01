@@ -40,7 +40,7 @@ export function LookResults({ mode, photos, main, updateMain, freeze, progress, 
     return (
       <div className="look-options">
         <h3>原图暂时打不开，未计入结果。</h3>
-        {photos.map((p) => (
+        {photos.filter((p) => p.url).map((p) => (
           <a href={p.url} target="_blank" rel="noreferrer" key={p.image}>
             查看 {p.author} 来源页 ↗
           </a>
@@ -115,10 +115,13 @@ export function LookResults({ mode, photos, main, updateMain, freeze, progress, 
       <div className="look-caption">
         <div className="look-source">
           <span>{photo.local ? photo.local.scenes.join(' · ') : photo.official ? '这件的官方穿法' : '相似穿法'}</span>
-          <a target="_blank" href={photo.url} title={photo.title} rel="noreferrer">
-            {photo.author}
-            <ArrowUpRight />
-          </a>
+          {photo.local?.origin === 'personal' && <strong>个人收藏</strong>}
+          {photo.url && (
+            <a target="_blank" href={photo.url} title={photo.title} rel="noreferrer">
+              {photo.author}
+              <ArrowUpRight />
+            </a>
+          )}
           {!photo.local && (
             <a target="_blank" href={photo.image} rel="noreferrer">
               原图

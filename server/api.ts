@@ -12,7 +12,7 @@ import { openStore, type StorageConfig } from './cloud-store.ts'
 import { authenticate } from './identity.ts'
 import { cloud } from './cloud.ts'
 import { createVision } from './look-vision.ts'
-import { createLookService } from './look-service.ts'
+import { createLookService, validatePiecePhoto } from './look-service.ts'
 import { createOnlineLooks } from './online-looks.ts'
 import { querySchema } from '../src/domain/looks.ts'
 import { photoSchema, secureUrl } from '../src/domain/schema.ts'
@@ -95,10 +95,11 @@ async function body(req: IncomingMessage, limit: number) {
 
 export function createApi(config: Settings) {
   const provider = createProvider(config.ai ?? {})
-  const looks =
+  const vision =
     config.visionPort && !config.vercel && !config.origin
-      ? createLookService(createVision(config.visionPort))
+      ? createVision(config.visionPort)
       : undefined
+  const looks = vision && createLookService(vision)
   const online = config.onlineLooks && !looks ? createOnlineLooks() : undefined
   const siteLooks =
     !!online && provider.capabilities.assistant && provider.capabilities.provider === 'api.openai.com'
@@ -130,7 +131,7 @@ export function createApi(config: Settings) {
     const now = Date.now()
     if (traffic.size > 2048) for (const [key, value] of traffic) if (value.until <= now) traffic.delete(key)
     const group =
-      isAIAction(path) || path === 'look-piece' || path === 'look-search' || path === 'look-online'
+      isAIAction(path) || ['look-piece', 'look-outfit', 'look-search', 'look-online'].includes(path)
         ? 'model'
         : path === 'look-review' || path === 'look-product' || path === 'look-catalog'
           ? 'looks'
@@ -207,17 +208,21 @@ export function createApi(config: Settings) {
         const data = await body(req, 2_622_000)
         const call = personal ? personalRequest(req, origin, data) : { provider, input: data }
         send(res, 200, await online.run(call.input, personal, call.provider.inspectLooks))
-      } else if (['look-piece', 'look-review', 'look-search', 'look-product'].includes(path)) {
-        if (!localLooks) throw new ServiceError(503, '这里未启用本机视觉找图，仍可使用本机搭配。')
-        const input = await body(req, path === 'look-piece' ? 2_600_000 : 4096)
-        if (path === 'look-piece') {
+      } else if (['look-piece', 'look-outfit', 'look-review', 'look-search', 'look-product'].includes(path)) {
+        if (!localLooks || !vision) throw new ServiceError(503, '这里未启用本机视觉找图，仍可使用本机搭配。')
+        const upload = path === 'look-piece' || path === 'look-outfit'
+        const input = await body(req, upload ? 2_600_000 : 4096)
+        if (upload) {
           const { photo } = z
             .strictObject({
               photo: photoSchema.regex(/^data:image\/jpeg;base64,\/9j/),
               consent: z.literal(true),
             })
             .parse(input)
-          send(res, 200, await localLooks.recognize(photo))
+          if (path === 'look-outfit') {
+            validatePiecePhoto(photo)
+            send(res, 200, await vision.outfit(photo))
+          } else send(res, 200, await localLooks.recognize(photo))
         } else if (path === 'look-review') {
           const { id } = z.strictObject({ id: z.uuid() }).parse(input)
           send(res, 200, await localLooks.review(id))

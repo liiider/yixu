@@ -1,6 +1,7 @@
 [
   {
     "id": "oggi-01",
+    "origin": "official",
     "sha256": "83b69f3a8ceafaf5b49baa669caecf42fc63235ee6c0de8a045d875034639b53",
     "url": "https://oggi.jp/7471186",
     "checked": "2027-01-01T08:27:15Z",
@@ -21,6 +22,7 @@
   },
   {
     "id": "oggi-10",
+    "origin": "official",
     "sha256": "5fe8a5ae30b1d1339e7b832e1e091f5042b7b3b27e8fb3dcab79db4f4c8d308c",
     "url": "https://oggi.jp/7478699",
     "checked": "2027-01-01T08:27:48Z",
@@ -41,6 +43,7 @@
   },
   {
     "id": "wear-grey",
+    "origin": "official",
     "sha256": "51b3ca5d7b218f36d97f438355526213ba7aa87cbcf3fdcbabc1c59677bface1",
     "url": "https://wear.jp/wos8ofsoyvw/27766802/",
     "checked": "2027-01-01T08:28:59Z",
@@ -62,6 +65,7 @@
   },
   {
     "id": "precious-coat",
+    "origin": "official",
     "sha256": "b5b321edcda913544f634034ffcc5fc7091c3921bf49c26c7c94e814f0fe9ab9",
     "url": "https://precious.jp/articles/-/64858",
     "checked": "2027-01-01T08:28:34Z",
@@ -81,6 +85,7 @@
   },
   {
     "id": "descente-run",
+    "origin": "official",
     "sha256": "4b08485eb4f80742d29bee784c38b378118e73c022341b2a5fc0bfe708d1fe9b",
     "url": "https://store.descente.co.jp/coordinate/detail/70009327/",
     "checked": "2027-01-01T08:28:55Z",

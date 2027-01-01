@@ -133,8 +133,15 @@ export const sourceSchema = z.object({
 })
 export type PhotoSource = z.infer<typeof sourceSchema>
 export const lookPhotoSchema = sourceSchema.extend(observationSchema.shape)
-export type LookPhoto = z.infer<typeof lookPhotoSchema> & {
-  local?: { scenes: Scene[]; scope: '整套' | '外层' }
+export type LookPhoto = Omit<z.infer<typeof lookPhotoSchema>, 'url'> & {
+  url?: string
+  local?: {
+    scenes: Scene[]
+    scope: '整套' | '外层'
+    origin: 'official' | 'personal'
+    seasons?: string[]
+    styles?: string[]
+  }
 }
 export const searchSchema = z.object({
   ids: z.array(z.uuid()).max(12),

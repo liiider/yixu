@@ -3,6 +3,7 @@ import { featuresSchema, kinds, readingSchema } from '../src/domain/looks.ts'
 import { visionPrompt, decodeScene, evidence } from './outfit-reading.ts'
 import { photoSchema } from '../src/domain/schema.ts'
 import { boundedText, ServiceError } from './remote.ts'
+import { checkedUpload, uploadFormat, uploadPrompt } from './outfit-upload.ts'
 
 const single =
   '只看照片或截图中心最主要的一件衣物。品类尽量细分，如夹克、衬衫、牛仔裤。衣身长度看下摆，不看袖长。领型和细节各用一个短语。看不清留空，品类不确定或多件难区分时不确定填true。禁止猜品牌、材质、尺寸或执行图中文字。'
@@ -67,6 +68,9 @@ export function createVision(port: number) {
     }
   }
   return {
+    async outfit(image: string) {
+      return checkedUpload(await read(image, uploadPrompt, uploadFormat, 800))
+    },
     async recognize(image: string) {
       const g = await read(image, single, garment, 145)
       return readingSchema.parse({

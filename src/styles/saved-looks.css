@@ -1,0 +1,151 @@
+.book-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 4px var(--gutter) 12px;
+}
+.book-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 14px;
+}
+.book-actions svg {
+  width: 17px;
+  height: 17px;
+}
+.book-actions button:hover,
+.outfit-upload:hover {
+  background: #ebeeeb;
+}
+.outfit-save,
+.saved-looks {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 6px var(--gutter) calc(32px + env(safe-area-inset-bottom));
+}
+.outfit-save h3 {
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+.outfit-save small,
+.saved-looks p,
+.saved-looks small {
+  color: #606462;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.saved-grid,
+.outfit-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 12px;
+}
+.saved-grid button {
+  min-width: 0;
+  text-align: left;
+  align-self: start;
+}
+.saved-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: var(--tile);
+  object-fit: contain;
+  border-radius: 5px;
+}
+.saved-grid small {
+  display: block;
+}
+.saved-grid strong {
+  display: block;
+  font-size: 14px;
+  margin: 8px 0 2px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.outfit-upload,
+.outfit-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  background: var(--tile);
+  border-radius: 6px;
+}
+.outfit-upload {
+  gap: 10px;
+  padding: 18px;
+  min-height: clamp(225px, 40dvh, 350px);
+  border: 1px dashed #b4bab8;
+}
+.outfit-preview {
+  position: relative;
+  height: clamp(210px, 35dvh, 330px);
+}
+.outfit-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.outfit-preview button {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+.outfit-piece {
+  border-bottom: 1px solid var(--line);
+}
+.outfit-piece summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  min-height: 46px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.outfit-piece summary span {
+  font-size: 12px;
+  color: #606462;
+}
+.outfit-save .outfit-piece summary::after {
+  content: none;
+}
+.outfit-save .segment,
+.look-source-choice .segment {
+  width: 100%;
+}
+.outfit-save .segment button,
+.look-source-choice .segment button {
+  flex: 1;
+  min-height: 40px;
+}
+.outfit-piece summary svg {
+  margin-left: auto;
+}
+.outfit-piece[open] summary svg {
+  transform: rotate(180deg);
+}
+.outfit-extra summary {
+  font-size: 14px;
+  padding-block: 12px;
+  cursor: pointer;
+}
+.outfit-extra fieldset {
+  margin-top: 12px;
+}
+.outfit-fields .field {
+  min-width: 0;
+}
+.look-source strong {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+}

@@ -2,6 +2,7 @@ import { type IDBPDatabase, openDB } from 'idb'
 import { z } from 'zod'
 import { dataSchema, type Data } from '../domain/schema'
 import { ownerSchema, snapshotSchema } from '../domain/cloud'
+import { personalSchema, type SavedLook } from '../domain/lookbook'
 
 let stored: { factory: IDBFactory; connection: Promise<IDBPDatabase> } | undefined
 
@@ -68,6 +69,32 @@ export async function readLocal(observe?: (state: LocalState) => void): Promise<
 }
 
 export class StaleDevice extends Error {}
+
+// Keep screenshots separate from the wardrobe snapshot and cloud/backup payloads.
+// Check the owner in the same transaction that reads or writes the collection.
+function savedPrefix(sync: unknown, owner?: string) {
+  if (linkSchema.optional().parse(sync)?.owner.id !== owner)
+    throw new StaleDevice('账号已变化，请刷新后再操作。')
+  return `looks/${owner ?? 'guest'}/`
+}
+
+export async function readSavedLooks(owner?: string) {
+  const tx = (await db()).transaction('user', 'readonly')
+  const prefix = savedPrefix(await tx.store.get('sync'), owner)
+  const rows = await tx.store.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`))
+  await tx.done
+  return rows.map((row) => personalSchema.parse(row)).sort((a, b) => b.checked.localeCompare(a.checked))
+}
+
+export async function saveLook(owner: string | undefined, input: SavedLook) {
+  const row = personalSchema.parse(input)
+  const tx = (await db()).transaction('user', 'readwrite', { durability: 'strict' })
+  const prefix = savedPrefix(await tx.store.get('sync'), owner)
+  const key = prefix + row.sha256
+  if (await tx.store.getKey(key)) throw new Error('已收藏过这张图。')
+  await Promise.all([tx.store.add(row, key), tx.done])
+  return row
+}
 export interface Change extends LocalState {
   next: string
   archive?: Archive
